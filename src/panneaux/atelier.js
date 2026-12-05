@@ -12,6 +12,8 @@ import { estEnCours } from '../detourage/actions.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 import { nouvelObjet } from './objets.js';
+import { ouvrirSuivi } from './suivi.js';
+import { montrer } from '../ui/mise-en-page.js';
 
 /* Les étapes du parcours d'un objet. « pret » passe à true quand l'étape est codée. */
 export const PARCOURS = [
@@ -20,9 +22,9 @@ export const PARCOURS = [
   { id: 'retouches', libelle: 'Retouches', pret: true },
   { id: 'valeur', libelle: 'Mise en valeur', pret: false },
   { id: 'rotation', libelle: 'Rotation 360°', pret: false },
-  { id: 'annonce', libelle: 'Annonce', pret: false },
-  { id: 'export', libelle: 'Export', pret: false },
-  { id: 'suivi', libelle: 'Suivi', pret: true },
+  { id: 'annonce', libelle: 'Annonce', pret: true, panneau: 'annonce' },
+  { id: 'export', libelle: 'Export', pret: true, panneau: 'annonce' },
+  { id: 'suivi', libelle: 'Suivi', pret: true, suivi: true },
 ];
 
 /* Met une image dans <img> dès que son adresse est prête.
@@ -48,7 +50,10 @@ export function creerAtelier() {
 
   const tete = h('header', { class: 'atelier-tete' });
   const parcours = h('ol', { class: 'parcours', 'aria-label': 'Parcours de l’objet' },
-    ...PARCOURS.map((e, i) => h('li', { class: e.pret ? 'pret' : 'bientot' }, h('span', { class: 'num' }, i + 1), e.libelle)));
+    ...PARCOURS.map((e, i) => h('li', { class: e.pret ? 'pret' : 'bientot' },
+      (e.panneau || e.suivi)
+        ? h('button', { type: 'button', class: 'etape-lien', onclick: () => (e.suivi ? ouvrirSuivi() : montrer(e.panneau)) }, h('span', { class: 'num' }, i + 1), e.libelle)
+        : [h('span', { class: 'num' }, i + 1), e.libelle])));
   const scene = h('div', { class: 'scene' });
   const progression = h('div', { class: 'progression', hidden: true, role: 'status' });
 

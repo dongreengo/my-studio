@@ -166,6 +166,7 @@ export async function ecrirePref(cle, valeur) {
 /* ---------- Sauvegarde complète (changement d'appareil) ----------
    Étape 0 : objets + préférences en JSON. Les photos seront ajoutées à l'étape 1 (fichier .zip). */
 export const FORMAT_EXPORT = 'my-studio-sauvegarde';
+const PREF_SECRETE = 'cles'; // clés API : exclues des sauvegardes
 
 export async function exporterTout() {
   const prefs = {};
@@ -173,6 +174,7 @@ export async function exporterTout() {
     const req = m.openCursor();
     req.onsuccess = () => { const c = req.result; if (!c) return ok(); prefs[c.key] = c.value; c.continue(); };
   }));
+  delete prefs[PREF_SECRETE]; // les clés API ne quittent jamais l'appareil
   return { format: FORMAT_EXPORT, version: 1, exporteLe: new Date().toISOString(), objets: listerObjets(), prefs };
 }
 
@@ -185,9 +187,17 @@ export async function importerTout(donnees) {
   await ecrireSur(() => stockage.transaction(['objets', 'prefs'], 'readwrite', (mo, mp) => {
     mo.clear();
     for (const o of nouveaux) mo.put(o);
-    for (const [k, v] of Object.entries(donnees.prefs || {})) mp.put(v, k);
+    for (const [k, v] of Object.entries(donnees.prefs || {})) if (k !== PREF_SECRETE) mp.put(v, k);
   }));
   objets = new Map(nouveaux.map((o) => [o.id, o]));
   emettre('objets:change', { tout: true });
   return nouveaux.length;
+}
+
+/* ---------- Sauvegarde complète (avec photos) ---------- */
+export const toutesLesPhotos = () => stockage.lireTout('photos');
+
+/* Remplace toutes les photos (restauration d'une sauvegarde complète). */
+export async function remplacerPhotos(enregistrements) {
+  await ecrireSur(() => stockage.transaction('photos', 'readwrite', (m) => { m.clear(); for (const p of enregistrements) m.put(p); }));
 }

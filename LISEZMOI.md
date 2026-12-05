@@ -14,7 +14,7 @@ Ouvrir `index.html` par double-clic ne marche pas : le navigateur bloque les mod
 
 ## Sur le téléphone
 
-- Version en ligne : publiée sur GitHub Pages dès que le dépôt est créé, puis Chrome → ⋮ → « Installer l'application ».
+- Version en ligne : https://dongreengo.github.io/my-studio/ puis Chrome → ⋮ → « Ajouter à l'écran d'accueil ».
 - Version APK : à l'étape 2 (coquille Android reprise de Myfav's).
 
 ## Organisation du code
@@ -37,10 +37,23 @@ src/
     etat.js             objet ouvert
     bus.js, utils.js    évènements, petits outils
   ui/                 mise en page à panneaux, thème, toast, icônes
-  panneaux/           Objets, Fiche, Atelier (centre), Réglages
+  panneaux/           Objets, Fiche, Atelier (centre), Studio photo, Annonce, Suivi des ventes, Réglages
+  photos/             import, rendu non destructif (recette par photo)
+  detourage/          IS-Net dans un Web Worker (onnxruntime-web, vendor/)
+  plateformes/        une fiche par plateforme (Leboncoin, Vinted) : limites, ton, catégories, format photo
+                      → ajouter une plateforme = ajouter un fichier + l'inscrire dans index.js
+  annonce/            modèles hors ligne, prompt + schéma JSON + lecture des réponses, génération
+  ia/                 couche IA unique : Claude, Gemini, OpenAI (clé de l'utilisateur), place prévue pour un serveur
+  export/             photos par plateforme, zip, partage, sauvegarde complète
 ```
 
-Les étapes suivantes ajouteront `src/photos/`, `src/detourage/`, `src/ia/` (fournisseurs d'IA), `src/plateformes/` (Leboncoin, Vinted…), `src/export/`.
+## IA
+
+- Trois modes (Réglages) : sans IA (modèles intégrés), « Copier vers mon IA » (copier-coller), clé API.
+- Les clés sont dans la préférence `cles` d'IndexedDB, jamais exportées dans les sauvegardes.
+- Claude : `claude-opus-5-5`, effort `low`, sortie JSON stricte, secours automatique côté serveur (`fallbacks`).
+- Les noms de modèles se changent dans Réglages si un fournisseur en change.
+- Limites de caractères des plateformes : non publiées officiellement, réglées dans `src/plateformes/*.js`.
 
 ## Raccourcis
 

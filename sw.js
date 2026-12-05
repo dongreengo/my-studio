@@ -1,6 +1,6 @@
 /* Service worker : garde une copie de l'appli sur l'appareil pour qu'elle marche hors ligne.
    À CHAQUE MISE À JOUR : augmenter VERSION (même numéro que src/config.js) et compléter FICHIERS si besoin. */
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const CACHE = `my-studio-${VERSION}`;
 
 /* Fichiers gardés dès l'installation. Les gros fichiers (moteur de détourage .wasm, modèle)
@@ -18,6 +18,11 @@ const FICHIERS = [
   './src/detourage/moteur.js', './src/detourage/travailleur.js', './src/detourage/actions.js',
   './vendor/onnxruntime/ort.wasm.min.mjs', './vendor/onnxruntime/ort-wasm-simd-threaded.mjs',
   './src/panneaux/objets.js', './src/panneaux/studio.js', './src/panneaux/fiche.js', './src/panneaux/atelier.js', './src/panneaux/reglages.js',
+  './src/panneaux/annonce.js', './src/panneaux/suivi.js',
+  './src/plateformes/index.js', './src/plateformes/leboncoin.js', './src/plateformes/vinted.js',
+  './src/annonce/modeles.js', './src/annonce/prompt.js', './src/annonce/generer.js',
+  './src/ia/ia.js', './src/ia/fournisseurs.js',
+  './src/export/zip.js', './src/export/export.js', './src/export/sauvegarde.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -27,7 +32,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const nom of await caches.keys()) if (nom.startsWith('my-studio-') && nom !== CACHE) await caches.delete(nom);
+    for (const nom of await caches.keys()) if (nom.startsWith('my-studio-') && nom !== CACHE && nom !== 'my-studio-modeles') await caches.delete(nom); // le modèle de détourage reste
     await self.clients.claim();
   })());
 });

@@ -12,8 +12,10 @@ import { toast } from './ui/toast.js';
 import { panneauObjets } from './panneaux/objets.js';
 import { panneauFiche } from './panneaux/fiche.js';
 import { panneauStudio } from './panneaux/studio.js';
+import { panneauAnnonce } from './panneaux/annonce.js';
 import { creerAtelier } from './panneaux/atelier.js';
 import { ouvrirReglages } from './panneaux/reglages.js';
+import { ouvrirSuivi } from './panneaux/suivi.js';
 
 /* Barre du haut : nom, état de la sauvegarde, annuler/rétablir, thème, réglages. */
 function creerBarre() {
@@ -42,7 +44,9 @@ function creerBarre() {
   return h('header', { class: 'barre' },
     h('div', { class: 'marque' }, h('img', { src: 'icones/icon-192.png', alt: '', width: 28, height: 28 }), h('span', {}, APP.nom)),
     etatSauv,
-    h('div', { class: 'barre-actions' }, btAnnuler, btRetablir, btTheme,
+    h('div', { class: 'barre-actions' }, btAnnuler, btRetablir,
+      h('button', { class: 'btn-ico', type: 'button', 'aria-label': 'Suivi des ventes', title: 'Suivi des ventes', html: icone('suivi'), onclick: ouvrirSuivi }),
+      btTheme,
       h('button', { class: 'btn-ico', type: 'button', 'aria-label': 'Réglages', title: 'Réglages', html: icone('reglages'), onclick: ouvrirReglages })),
   );
 }
@@ -95,6 +99,7 @@ async function demarrer() {
   miseEnPage.ajouterPanneau(panneauObjets);
   miseEnPage.ajouterPanneau(panneauStudio);
   miseEnPage.ajouterPanneau(panneauFiche);
+  miseEnPage.ajouterPanneau(panneauAnnonce);
   await miseEnPage.construire(racine, { barre: creerBarre(), centre: creerAtelier() });
   raccourcis();
   installerHorsLigne();

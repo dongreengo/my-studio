@@ -28,7 +28,7 @@ export async function nouvelObjet() {
 }
 
 /* Vignette d'un objet : sa photo de couverture, ou à défaut la première lettre du titre. */
-function vignetteObjet(o, titre) {
+export function vignetteObjet(o, titre) {
   const el = h('span', { class: 'vignette', 'aria-hidden': 'true' }, titre.trim()[0]?.toUpperCase() || '?');
   const couv = idCouverture(o);
   if (couv) {

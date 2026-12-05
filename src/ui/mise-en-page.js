@@ -106,6 +106,14 @@ function regler(id, changement) {
   emettre('disposition:change', disposition);
 }
 
+/* Montre un panneau : déplié et visible sur PC, ouvert dans la feuille sur téléphone. */
+export function montrer(id) {
+  if (!panneaux.has(id)) return;
+  if (!modePC) { ouvrirFeuille(id); return; }
+  if (disposition.panneaux[id]?.replie) regler(id, { replie: false });
+  panneaux.get(id).section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 export function replier(id) { regler(id, { replie: !disposition.panneaux[id]?.replie }); }
 
 export function changerCote(id) {
