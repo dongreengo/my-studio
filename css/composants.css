@@ -1,0 +1,164 @@
+/* Composants : listes, puces, segments, fenêtres, toast, atelier. */
+
+/* ---------- Recherche et puces de filtre ---------- */
+.recherche { position: relative; }
+.recherche > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.recherche .champ { padding-left: 38px; }
+.puces { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -2px; padding: 2px; }
+.puces::-webkit-scrollbar { display: none; }
+.puce {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-size: .82rem; font-weight: 500; white-space: nowrap;
+}
+.mode-mobile .puce { min-height: 40px; padding-inline: 14px; }
+.puce[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.puce .n { font-variant-numeric: tabular-nums; opacity: .65; }
+.pastille { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+
+/* ---------- Liste des objets ---------- */
+.liste-objets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.carte-objet {
+  width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; text-align: left;
+  padding: 8px; border-radius: 12px; border: 1px solid transparent; background: transparent;
+}
+.carte-objet:hover { background: var(--surface-2); }
+.carte-objet[aria-current="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.vignette {
+  width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--surface-2); font-family: var(--display); font-weight: 800; font-size: 1.15rem; color: var(--muted);
+}
+.mode-mobile .vignette { width: 52px; height: 52px; }
+.mode-mobile .carte-objet { grid-template-columns: 52px 1fr auto; padding: 10px 8px; }
+.carte-texte { min-width: 0; display: grid; gap: 2px; }
+.carte-titre { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carte-meta { display: flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.carte-prix { font-weight: 600; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.vide-msg { color: var(--muted); font-size: .88rem; padding: 10px 4px; list-style: none; }
+
+/* ---------- Segments (choix unique) ---------- */
+.segments { display: flex; flex-wrap: wrap; gap: 6px; }
+.segments button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; min-height: 38px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); font-size: .86rem; font-weight: 500;
+}
+.mode-mobile .segments button { min-height: var(--doigt); padding-inline: 14px; }
+.segments button[aria-checked="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+
+/* ---------- Formulaire de la fiche ---------- */
+.formulaire { display: grid; gap: 14px; }
+.grille-prix { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.champ-euro { position: relative; display: block; }
+.champ-euro .champ { padding-right: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.champ-euro > span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.marge { margin: -6px 0 0; font-size: .85rem; font-weight: 600; color: var(--st-enligne); min-height: 1em; }
+.marge:empty { display: none; }
+
+/* ---------- Fenêtre (réglages) ---------- */
+.dialogue {
+  border: 0; padding: 0; border-radius: 20px; background: var(--surface); color: var(--fg);
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); box-shadow: var(--ombre);
+}
+.dialogue::backdrop { background: rgba(0, 0, 0, .45); }
+.dialogue > * { padding-inline: 20px; }
+.dialogue-tete { display: flex; align-items: center; justify-content: space-between; padding-block: 16px 4px; }
+.dialogue-tete h2 { font-size: 1.3rem; }
+.dialogue section { padding-block: 12px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+.dialogue section p { margin: 0; }
+.dialogue footer { padding-block: 14px 18px; }
+.rangee { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Sur téléphone, la fenêtre devient une feuille du bas. */
+.mode-mobile .dialogue {
+  width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed; left: 50%; z-index: 60; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: .2s;
+  display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 24px);
+  padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--fg); color: var(--bg); box-shadow: var(--ombre); font-size: .9rem;
+}
+.mode-mobile #toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+#toast.visible { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+#toast button { background: none; border: 0; color: var(--accent); font-weight: 700; padding: 6px 8px; min-height: 36px; white-space: nowrap; }
+:root:not([data-theme="light"]) #toast button { color: var(--accent); }
+
+/* ---------- Atelier (zone centrale) ---------- */
+.atelier { padding: 20px clamp(14px, 3vw, 32px) 32px; display: grid; gap: 18px; align-content: start; min-height: 100%; }
+.atelier-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.atelier-tete h1 { min-width: 0; overflow-wrap: anywhere; }
+.statut { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .82rem; font-weight: 600; }
+.parcours { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.parcours::-webkit-scrollbar { display: none; }
+.parcours li { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .82rem; font-weight: 500; }
+.parcours .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: .75rem; font-weight: 700; }
+.parcours li.bientot { color: var(--muted); border-style: dashed; }
+.parcours li.pret .num { background: var(--accent); color: var(--accent-ink); }
+.scene { min-height: 320px; display: grid; }
+.depot-photos {
+  display: grid; place-items: center; align-content: center; gap: 8px; text-align: center; padding: 32px;
+  border: 2px dashed var(--line); border-radius: 18px; color: var(--muted);
+}
+.depot-photos strong { color: var(--fg); font-size: 1.05rem; }
+.accueil { margin: auto; text-align: center; display: grid; gap: 14px; justify-items: center; padding: 48px 16px; }
+.accueil h1 { font-size: 2.6rem; }
+.accueil p { margin: 0 0 8px; }
+
+/* ---------- Photos de l'objet ---------- */
+.vignette img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.vignette { overflow: hidden; }
+.atelier { position: relative; }
+.centre-h { justify-content: center; }
+.depot-photos .rangee { margin-top: 10px; }
+.scene { display: grid; gap: 12px; align-content: start; min-height: 320px; }
+
+/* Grand aperçu : l'image entière, sur un fond neutre, avec les outils en bas */
+.apercu {
+  margin: 0; position: relative; border-radius: 18px; overflow: hidden; background: var(--surface-2);
+  height: clamp(260px, calc(100dvh - 330px), 900px); display: grid; place-items: center;
+}
+.mode-mobile .apercu { height: clamp(240px, 52dvh, 620px); }
+.apercu-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.apercu-outils {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 6px; border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); box-shadow: var(--ombre);
+}
+.sur-photo { background: transparent; border-color: transparent; }
+.btn.sur-photo { min-height: 40px; }
+.btn.sur-photo.actif { color: var(--accent); }
+.sur-photo.danger { color: var(--danger); }
+.mode-mobile .btn.sur-photo { min-height: var(--doigt); }
+
+/* Bande de vignettes */
+.bande-tete { display: flex; justify-content: space-between; gap: 12px; }
+.bande { list-style: none; margin: 0; padding: 2px 2px 6px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; }
+.bande li { flex: none; position: relative; scroll-snap-align: start; }
+.bande li.ajout { display: flex; gap: 8px; }
+.vignette-photo, .vignette-ajout {
+  width: 88px; height: 88px; padding: 0; border-radius: 12px; overflow: hidden; position: relative; display: block;
+  border: 2px solid transparent; background: var(--surface-2);
+}
+.mode-mobile .vignette-photo, .mode-mobile .vignette-ajout { width: 76px; height: 76px; }
+.vignette-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vignette-photo[aria-current="true"] { border-color: var(--accent); }
+.vignette-ajout { display: grid; place-items: center; border: 2px dashed var(--line); color: var(--muted); background: transparent; }
+.vignette-ajout:hover { border-color: var(--accent); color: var(--accent); }
+.badge-couv { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.num-photo { position: absolute; right: 4px; bottom: 4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; font-size: .72rem; font-weight: 700; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.bande li.glisse { opacity: .4; }
+.bande li.cible.avant::before, .bande li.cible.apres::after {
+  content: ""; position: absolute; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--accent);
+}
+.bande li.cible.avant::before { left: -6px; }
+.bande li.cible.apres::after { right: -6px; }
+
+/* Import en cours, et voile quand on glisse des fichiers au-dessus de l'atelier */
+.progression { position: sticky; bottom: 12px; justify-self: center; padding: 10px 16px; border-radius: 12px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: .9rem; box-shadow: var(--ombre); }
+.voile-depot {
+  position: absolute; inset: 8px; border-radius: 20px; border: 3px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 85%, transparent);
+  display: none; place-items: center; align-content: center; gap: 8px; color: var(--accent); font-weight: 700; font-size: 1.1rem; pointer-events: none; z-index: 5;
+}
+.atelier.survol .voile-depot { display: grid; }

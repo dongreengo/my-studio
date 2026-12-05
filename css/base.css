@@ -1,0 +1,88 @@
+/* Base : polices, couleurs (clair / sombre), boutons et champs.
+   Mêmes noms de variables que dans Myfav's : --bg, --surface, --fg, --muted, --line, --accent… */
+@font-face { font-family: "Inter"; src: url("../polices/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../polices/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+:root {
+  --bg: #F5F3F3; --surface: #FFFFFF; --surface-2: #EEEAEA; --fg: #1C1A1B; --muted: #6E6869; --line: #E3DDDD;
+  --accent: #D9481C; --accent-ink: #FFFFFF; --accent-soft: #FBE3D9; --danger: #B3261E;
+  --st-brouillon: #9A9293; --st-enligne: #1E9E5A; --st-reserve: #E0A100; --st-vendu: #3B5BDB; --st-retire: #B3261E;
+  --ombre: 0 8px 30px rgba(28, 26, 27, .12);
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --rayon: 14px; --rayon-petit: 10px;
+  --doigt: 48px; /* taille mini d'une zone tactile sur téléphone */
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141213; --surface: #201D1E; --surface-2: #2A2627; --fg: #F2EEEE; --muted: #A59D9E; --line: #353031;
+    --accent: #FF6A3D; --accent-ink: #1C0E08; --accent-soft: #3D2018; --danger: #FF8A80;
+    --st-brouillon: #8E8687; --st-enligne: #3DD68C; --st-reserve: #FFC53D; --st-vendu: #7C9BFF; --st-retire: #FF8A80;
+    --ombre: 0 8px 30px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141213; --surface: #201D1E; --surface-2: #2A2627; --fg: #F2EEEE; --muted: #A59D9E; --line: #353031;
+  --accent: #FF6A3D; --accent-ink: #1C0E08; --accent-soft: #3D2018; --danger: #FF8A80;
+  --st-brouillon: #8E8687; --st-enligne: #3DD68C; --st-reserve: #FFC53D; --st-vendu: #7C9BFF; --st-retire: #FF8A80;
+  --ombre: 0 8px 30px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--body); font-size: 15px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+}
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; line-height: 1.1; margin: 0; }
+h1 { font-weight: 800; font-size: 1.9rem; }
+h2 { font-weight: 700; font-size: 1rem; }
+h3 { font-weight: 700; font-size: .95rem; }
+.muet { color: var(--muted); }
+.petit { font-size: .82rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ico { display: block; flex: none; }
+
+/* ---------- Boutons ---------- */
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .4; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 8px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); font-weight: 600;
+}
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.principal { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.principal:hover:not(:disabled) { filter: brightness(1.06); border-color: transparent; }
+.btn.danger { color: var(--danger); background: transparent; }
+.btn.large { width: 100%; }
+.btn.grand { min-height: 56px; padding: 12px 24px; font-size: 1.05rem; border-radius: 16px; }
+.btn-ico {
+  width: 40px; height: 40px; display: grid; place-items: center; flex: none;
+  border-radius: 12px; border: 1px solid transparent; background: transparent;
+}
+.btn-ico:hover:not(:disabled) { background: var(--surface-2); }
+.btn-ico.petit { width: 32px; height: 32px; border-radius: 9px; }
+
+/* ---------- Champs ---------- */
+.champ {
+  width: 100%; padding: 10px 12px; border-radius: 12px; min-height: 42px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
+}
+textarea.champ { resize: vertical; min-height: 90px; }
+.champ:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.champ[aria-invalid] { border-color: var(--danger); }
+.bloc-champ { display: grid; gap: 6px; }
+.etiquette { font-size: .8rem; font-weight: 600; color: var(--muted); }
+
+/* Gros doigts : sur téléphone, tout ce qui se touche fait au moins 48 px. */
+.mode-mobile .btn, .mode-mobile .champ { min-height: var(--doigt); }
+.mode-mobile .btn-ico { width: var(--doigt); height: var(--doigt); }
+.mode-mobile .champ { font-size: 16px; } /* évite le zoom automatique du téléphone */
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

@@ -1,0 +1,242 @@
+/* Atelier : la zone centrale, toujours visible. Elle affiche l'objet ouvert, son parcours et ses photos.
+   Photos : import (galerie, appareil photo, glisser-déposer, Ctrl+V), grand aperçu, bande de vignettes
+   réorganisable (glisser sur PC, flèches partout), choix de la couverture, suppression annulable. */
+import { h } from '../noyau/utils.js';
+import { ecouter } from '../noyau/bus.js';
+import * as depot from '../noyau/depot.js';
+import * as etat from '../noyau/etat.js';
+import * as historique from '../noyau/historique.js';
+import * as photos from '../photos/photos.js';
+import { icone } from '../ui/icones.js';
+import { toast } from '../ui/toast.js';
+import { nouvelObjet } from './objets.js';
+
+/* Les étapes du parcours d'un objet. « pret » passe à true quand l'étape est codée. */
+export const PARCOURS = [
+  { id: 'photos', libelle: 'Photos', pret: true },
+  { id: 'detourage', libelle: 'Détourage', pret: false },
+  { id: 'retouches', libelle: 'Retouches', pret: false },
+  { id: 'valeur', libelle: 'Mise en valeur', pret: false },
+  { id: 'rotation', libelle: 'Rotation 360°', pret: false },
+  { id: 'annonce', libelle: 'Annonce', pret: false },
+  { id: 'export', libelle: 'Export', pret: false },
+  { id: 'suivi', libelle: 'Suivi', pret: true },
+];
+
+/* Met une image dans <img> dès que son adresse est prête. */
+function chargerImage(img, id, sorte) {
+  photos.urlPhoto(id, sorte).then((url) => { if (url && img.dataset.photo === id) img.src = url; });
+}
+
+export function creerAtelier() {
+  const zone = h('div', { class: 'atelier' });
+  let photoSel = null;          // photo affichée en grand
+  let empreinteGalerie = '';    // pour ne redessiner la galerie que si les photos ont changé
+  let importEnCours = false;
+
+  /* Champs de fichiers cachés : galerie (plusieurs) et appareil photo (téléphone). */
+  const entreeGalerie = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => { importer([...e.target.files]); e.target.value = ''; } });
+  const entreeAppareil = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: (e) => { importer([...e.target.files]); e.target.value = ''; } });
+
+  const tete = h('header', { class: 'atelier-tete' });
+  const parcours = h('ol', { class: 'parcours', 'aria-label': 'Parcours de l’objet' },
+    ...PARCOURS.map((e, i) => h('li', { class: e.pret ? 'pret' : 'bientot' }, h('span', { class: 'num' }, i + 1), e.libelle)));
+  const scene = h('div', { class: 'scene' });
+  const progression = h('div', { class: 'progression', hidden: true, role: 'status' });
+
+  async function importer(fichiers) {
+    const id = etat.objetCourantId();
+    if (!id || !fichiers.length || importEnCours) return;
+    importEnCours = true;
+    progression.hidden = false;
+    progression.textContent = 'Préparation des photos…';
+    try {
+      const r = await photos.ajouterFichiers(id, fichiers, {
+        surProgression: (i, n) => { progression.textContent = `Préparation des photos… ${i + 1} / ${n}`; },
+      });
+      if (r.ajoutees) {
+        const o = depot.obtenirObjet(id);
+        photoSel = o.photos.at(-r.ajoutees); // on montre la première des nouvelles
+        dessinerGalerie(true);
+        toast(r.ajoutees > 1 ? `${r.ajoutees} photos ajoutées` : 'Photo ajoutée', { libelle: 'Annuler', fn: () => historique.annuler() });
+      }
+      if (r.refusees.length) {
+        const heic = r.refusees.some((f) => /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name));
+        toast(heic
+          ? 'Les photos HEIC/HEIF (iPhone, certains Samsung) ne sont pas lues : règle l’appareil photo en JPEG (« Le plus compatible » sur iPhone, désactive « Photos HEIF » sur Samsung).'
+          : `${r.refusees.length} fichier${r.refusees.length > 1 ? 's' : ''} ignoré${r.refusees.length > 1 ? 's' : ''} (ce n’est pas une image lisible).`);
+      } else if (r.enTrop) {
+        toast(`Maximum ${photos.MAX_PHOTOS} photos par objet : ${r.enTrop} ignorée${r.enTrop > 1 ? 's' : ''}.`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast('Import impossible. Réessaie avec moins de photos à la fois.');
+    } finally {
+      importEnCours = false;
+      progression.hidden = true;
+    }
+  }
+
+  /* ---------- Glisser-déposer de fichiers (PC) et coller (Ctrl+V) ---------- */
+  let compteurSurvol = 0;
+  const contientFichiers = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  zone.addEventListener('dragenter', (e) => { if (!contientFichiers(e) || !etat.objetCourantId()) return; e.preventDefault(); compteurSurvol++; zone.classList.add('survol'); });
+  zone.addEventListener('dragover', (e) => { if (contientFichiers(e) && etat.objetCourantId()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  zone.addEventListener('dragleave', (e) => { if (!contientFichiers(e)) return; if (--compteurSurvol <= 0) { compteurSurvol = 0; zone.classList.remove('survol'); } });
+  zone.addEventListener('drop', (e) => {
+    if (!contientFichiers(e)) return;
+    e.preventDefault(); compteurSurvol = 0; zone.classList.remove('survol');
+    importer([...e.dataTransfer.files]);
+  });
+  addEventListener('paste', (e) => {
+    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+    const fichiers = [...(e.clipboardData?.files || [])].filter(photos.estImage);
+    if (fichiers.length) { e.preventDefault(); importer(fichiers); }
+  });
+
+  /* ---------- Dessin ---------- */
+  function boutonsImport(grand) {
+    return [
+      h('button', { class: `btn principal${grand ? ' grand' : ''}`, type: 'button', onclick: () => entreeGalerie.click() },
+        h('span', { html: icone('galerie', 20) }), 'Choisir des photos'),
+      h('button', { class: `btn seul-mobile${grand ? ' grand' : ''}`, type: 'button', onclick: () => entreeAppareil.click() },
+        h('span', { html: icone('appareil', 20) }), 'Prendre une photo'),
+    ];
+  }
+
+  function dessinerTete(o) {
+    const st = depot.STATUTS[o.statut];
+    tete.replaceChildren(
+      h('h1', { class: o.titre ? '' : 'muet' }, o.titre || 'Sans titre'),
+      h('span', { class: 'statut' }, h('span', { class: 'pastille', style: `background:${st.couleur}` }), st.libelle));
+  }
+
+  function dessinerGalerie(forcer = false) {
+    const o = depot.obtenirObjet(etat.objetCourantId());
+    if (!o) return;
+    if (!o.photos.includes(photoSel)) photoSel = o.photos[0] ?? null;
+    const empreinte = `${o.id}|${o.photos.join()}|${o.couverture}|${photoSel}`;
+    if (!forcer && empreinte === empreinteGalerie) return;
+    empreinteGalerie = empreinte;
+
+    if (!o.photos.length) {
+      scene.replaceChildren(h('div', { class: 'depot-photos' },
+        h('span', { html: icone('photo', 44) }),
+        h('strong', {}, 'Ajoute les photos de ton objet'),
+        h('span', { class: 'muet seul-pc' }, 'Glisse-les ici, colle-les (Ctrl+V) ou choisis-les.'),
+        h('span', { class: 'muet seul-mobile' }, 'Depuis ta galerie ou directement avec l’appareil photo.'),
+        h('div', { class: 'rangee centre-h' }, ...boutonsImport(true))));
+      return;
+    }
+
+    const couverture = photos.idCouverture(o);
+    const index = o.photos.indexOf(photoSel);
+    const grande = h('img', { class: 'apercu-img', alt: `Photo ${index + 1} sur ${o.photos.length}`, 'data-photo': photoSel, draggable: 'false' });
+    chargerImage(grande, photoSel, 'image');
+
+    const outils = h('div', { class: 'apercu-outils' },
+      h('button', { class: 'btn-ico sur-photo', type: 'button', 'aria-label': 'Déplacer vers la gauche', title: 'Déplacer vers la gauche', disabled: index === 0,
+        html: icone('gauche'), onclick: () => photos.deplacerPhoto(o.id, photoSel, index - 1) }),
+      h('button', { class: `btn sur-photo${photoSel === couverture ? ' actif' : ''}`, type: 'button', 'aria-pressed': String(photoSel === couverture),
+        onclick: () => photos.definirCouverture(o.id, photoSel) },
+      h('span', { html: icone(photoSel === couverture ? 'etoilePleine' : 'etoile', 18) }), photoSel === couverture ? 'Couverture' : 'Mettre en couverture'),
+      h('button', { class: 'btn-ico sur-photo', type: 'button', 'aria-label': 'Déplacer vers la droite', title: 'Déplacer vers la droite', disabled: index === o.photos.length - 1,
+        html: icone('droite'), onclick: () => photos.deplacerPhoto(o.id, photoSel, index + 1) }),
+      h('button', { class: 'btn-ico sur-photo danger', type: 'button', 'aria-label': 'Supprimer la photo', title: 'Supprimer la photo',
+        html: icone('corbeille'), onclick: async () => {
+          await photos.supprimerPhoto(o.id, photoSel);
+          toast('Photo supprimée', { libelle: 'Annuler', fn: () => historique.annuler() });
+        } }),
+    );
+
+    const bande = h('ol', { class: 'bande', 'aria-label': 'Photos de l’objet' },
+      ...o.photos.map((id, i) => {
+        const img = h('img', { alt: '', 'data-photo': id, draggable: 'false' });
+        chargerImage(img, id, 'vignette');
+        const li = h('li', { draggable: 'true', 'data-id': id },
+          h('button', { type: 'button', class: 'vignette-photo', 'aria-current': id === photoSel ? 'true' : null,
+            'aria-label': `Photo ${i + 1}${id === couverture ? ' (couverture)' : ''}`, onclick: () => { photoSel = id; dessinerGalerie(); } },
+          img,
+          id === couverture && h('span', { class: 'badge-couv', html: icone('etoilePleine', 14), title: 'Couverture' }),
+          h('span', { class: 'num-photo' }, i + 1)));
+        installerGlisser(li, o.id);
+        return li;
+      }),
+      h('li', { class: 'ajout' },
+        h('button', { type: 'button', class: 'vignette-ajout', 'aria-label': 'Ajouter des photos', title: 'Ajouter des photos', onclick: () => entreeGalerie.click() },
+          h('span', { html: icone('plus', 26) })),
+        h('button', { type: 'button', class: 'vignette-ajout seul-mobile', 'aria-label': 'Prendre une photo', onclick: () => entreeAppareil.click() },
+          h('span', { html: icone('appareil', 26) }))),
+    );
+
+    scene.replaceChildren(
+      h('figure', { class: 'apercu' }, grande, outils),
+      h('div', { class: 'bande-tete' },
+        h('span', { class: 'muet petit' }, `${o.photos.length} photo${o.photos.length > 1 ? 's' : ''}`),
+        h('span', { class: 'muet petit seul-pc' }, 'Glisse les vignettes pour changer l’ordre')),
+      bande);
+    bande.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /* Réorganisation par glisser-déposer des vignettes (souris). Au doigt : flèches de l'aperçu. */
+  let glisse = null;
+  function installerGlisser(li, objetId) {
+    li.addEventListener('dragstart', (e) => {
+      glisse = li.dataset.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/x-photo', glisse);
+      li.classList.add('glisse');
+    });
+    li.addEventListener('dragend', () => {
+      glisse = null; li.classList.remove('glisse');
+      document.querySelectorAll('.bande .cible').forEach((x) => x.classList.remove('cible', 'avant', 'apres'));
+    });
+    li.addEventListener('dragover', (e) => {
+      if (!glisse || glisse === li.dataset.id) return;
+      e.preventDefault();
+      const r = li.getBoundingClientRect();
+      const avant = e.clientX < r.left + r.width / 2;
+      li.classList.add('cible'); li.classList.toggle('avant', avant); li.classList.toggle('apres', !avant);
+    });
+    li.addEventListener('dragleave', () => li.classList.remove('cible', 'avant', 'apres'));
+    li.addEventListener('drop', (e) => {
+      if (!glisse) return;
+      e.preventDefault(); e.stopPropagation();
+      const o = depot.obtenirObjet(objetId);
+      const sansGlisse = o.photos.filter((x) => x !== glisse);
+      let pos = sansGlisse.indexOf(li.dataset.id);
+      if (li.classList.contains('apres')) pos++;
+      photos.deplacerPhoto(objetId, glisse, pos);
+    });
+  }
+
+  function dessiner() {
+    const id = etat.objetCourantId();
+    const o = id ? depot.obtenirObjet(id) : null;
+    empreinteGalerie = '';
+    if (!o) {
+      zone.replaceChildren(h('div', { class: 'accueil' },
+        h('h1', {}, 'My Studio'),
+        h('p', { class: 'muet' }, 'Des photos de tes objets aux annonces prêtes à publier.'),
+        h('button', { class: 'btn principal grand', type: 'button', onclick: nouvelObjet },
+          h('span', { html: icone('plus', 22) }), 'Nouvel objet')));
+      return;
+    }
+    dessinerTete(o);
+    dessinerGalerie(true);
+    zone.replaceChildren(tete, parcours, scene, progression, entreeGalerie, entreeAppareil,
+      h('div', { class: 'voile-depot', 'aria-hidden': 'true' }, h('span', { html: icone('envoyer', 32) }), 'Lâche tes photos ici'));
+  }
+
+  ecouter('selection:change', () => { photoSel = null; dessiner(); });
+  ecouter('objets:change', ({ id, tout } = {}) => {
+    if (tout) return dessiner();
+    if (id !== etat.objetCourantId()) return;
+    const o = depot.obtenirObjet(id);
+    if (!o) return dessiner();
+    dessinerTete(o);
+    dessinerGalerie();
+  });
+  dessiner();
+  return zone;
+}

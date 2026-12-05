@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#141213">
+<meta name="description" content="Transforme les photos de tes objets en annonces prêtes à publier sur Leboncoin et Vinted.">
+<title>My Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icon-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/mise-en-page.css">
+<link rel="stylesheet" href="css/composants.css">
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<div id="app" class="app">
+  <div class="chargement" aria-live="polite">Chargement…</div>
+</div>
+<script>
+  /* Ouvert par double-clic (file://) : les modules JavaScript sont bloqués par le navigateur. On explique quoi faire. */
+  if (location.protocol === 'file:') {
+    document.getElementById('app').innerHTML =
+      '<div class="erreur-demarrage"><h1>Lance My Studio avec « lancer.ps1 »</h1>' +
+      '<p>Le navigateur bloque l’appli quand on ouvre index.html par double-clic.</p>' +
+      '<p>Dans le dossier My Studio : clic droit sur <b>lancer.ps1</b> → <b>Exécuter avec PowerShell</b>. ' +
+      'L’appli s’ouvre toute seule dans ton navigateur.</p></div>';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+/* Mise en page : barre du haut, colonnes de panneaux (PC), onglets + feuille du bas (téléphone). */
+.app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.chargement, .erreur-demarrage { margin: auto; padding: 24px; max-width: 520px; text-align: center; color: var(--muted); }
+.erreur-demarrage h1 { color: var(--fg); margin-bottom: 12px; font-size: 1.5rem; }
+
+/* Selon l'écran, certains éléments n'existent que sur PC ou que sur téléphone. */
+.mode-pc .seul-mobile, .mode-mobile .seul-pc { display: none !important; }
+
+/* ---------- Barre du haut ---------- */
+.barre {
+  display: flex; align-items: center; gap: 12px; flex: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.marque { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
+.marque img { border-radius: 8px; }
+.etat-sauvegarde { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+.etat-sauvegarde[data-etat="erreur"] { color: var(--danger); font-weight: 600; }
+.barre-actions { margin-left: auto; display: flex; gap: 2px; }
+.mode-mobile .etat-sauvegarde .libelle { display: none; }
+
+/* ---------- Plan : colonnes et atelier ---------- */
+.plan { flex: 1; min-height: 0; display: flex; }
+.centre { flex: 1; min-width: 0; overflow: auto; }
+.mode-mobile .colonne, .mode-mobile .poignee { display: none; }
+
+.colonne {
+  flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px;
+  background: var(--bg);
+}
+.colonne[data-zone="gauche"] { width: var(--larg-gauche, 300px); }
+.colonne[data-zone="droite"] { width: var(--larg-droite, 340px); }
+.colonne.vide { display: none; }
+/* Tous les panneaux d'une colonne repliés : la colonne se réduit à une bande d'icônes. */
+.colonne.tout-replie { width: 64px; padding-inline: 8px; }
+.colonne.tout-replie .panneau-tete h2, .colonne.tout-replie .panneau-tete .btn-ico:not(.bt-replier) { display: none; }
+.colonne.tout-replie .panneau-tete { flex-direction: column; padding: 8px 0; }
+
+.poignee { flex: none; width: 6px; cursor: col-resize; position: relative; background: transparent; touch-action: none; }
+.poignee::after { content: ""; position: absolute; inset: 0 2px; border-radius: 2px; background: var(--line); }
+.poignee:hover::after, .poignee:focus-visible::after { background: var(--accent); }
+
+/* ---------- Panneau ---------- */
+.panneau { background: var(--surface); border: 1px solid var(--line); border-radius: var(--rayon); display: flex; flex-direction: column; min-height: 0; }
+.panneau-tete { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; }
+.panneau-tete h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panneau-ico { color: var(--accent); display: grid; }
+.panneau-corps { padding: 4px 12px 14px; display: grid; gap: 12px; align-content: start; }
+/* Dans une colonne PC, les panneaux ouverts se partagent la hauteur et défilent chacun de leur côté. */
+.colonne { overflow: hidden; }
+.colonne .panneau:not(.replie) { flex: 1 1 0; min-height: 180px; }
+.colonne .panneau-corps { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.panneau.replie .panneau-corps { display: none; }
+.bt-replier .ico { transition: transform .15s; }
+.panneau.replie .bt-replier .ico { transform: rotate(-90deg); }
+
+/* ---------- Téléphone : onglets du bas ---------- */
+.onglets {
+  flex: none; display: flex; border-top: 1px solid var(--line); background: var(--surface);
+  padding-bottom: env(safe-area-inset-bottom, 0px); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.onglets button {
+  flex: 1; min-height: 60px; display: grid; justify-items: center; align-content: center; gap: 2px;
+  background: none; border: 0; color: var(--muted); font-size: .75rem; font-weight: 600;
+}
+.onglets button[aria-pressed="true"] { color: var(--accent); }
+
+/* ---------- Téléphone : feuille qui glisse du bas ---------- */
+.voile { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); opacity: 0; transition: opacity .2s; z-index: 40; }
+.voile.visible { opacity: 1; }
+.feuille {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 40px);
+  display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: var(--ombre);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateY(100%); transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.feuille.ouverte { transform: translateY(var(--decalage, 0px)); }
+.feuille.glisse { transition: none; }
+.feuille-poignee { display: grid; place-items: center; height: 26px; flex: none; touch-action: none; cursor: grab; }
+.feuille-poignee span { width: 44px; height: 5px; border-radius: 3px; background: var(--line); }
+.feuille-corps { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.feuille .panneau { border: 0; border-radius: 0; background: transparent; }
+.feuille .panneau-tete { padding-top: 0; }
+.feuille .panneau-tete h2 { font-size: 1.2rem; }
