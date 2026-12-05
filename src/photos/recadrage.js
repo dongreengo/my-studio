@@ -1,20 +1,50 @@
 /* Outil « Recadrer », façon Photoshop, en plein écran :
    cadre à poignées (déplacer, agrandir), proportions (libre, 1:1, 4:3…), rotation par quart de tour,
-   redressement fin (-45° à 45°), miroirs. Non destructif : tout est rangé dans les réglages de la photo. */
+   redressement fin (-45° à 45°), miroirs. Non destructif : tout est rangé dans les réglages de la photo.
+   Deux façons de recadrer :
+   - « la photo retouchée » : on coupe la photo finale (fond, éclairage, objets placés compris) → réglage « final »,
+   - « la photo d'origine » : on coupe la photo de départ, avant détourage et retouches → rot90, recadre… */
 import { h } from '../noyau/utils.js';
 import * as depot from '../noyau/depot.js';
-import { reglagesDe, apercuTransforme, CADRES } from './rendu.js';
+import { reglagesDe, apercuTransforme, apercuRetouche, transformer, CADRES } from './rendu.js';
 import { modifierReglages } from './photos.js';
 import { icone } from '../ui/icones.js';
 
 const PROPORTIONS = [['libre', 'Libre', null], ['original', 'Original', 'orig'], ...Object.entries(CADRES).filter(([k]) => k !== 'original').map(([k, c]) => [k, k, c.ratio])];
 
+const PREF_MODE = 'my-studio-recadrer-mode';
+const ENTIER = { x: 0, y: 0, l: 1, h: 1 };
+const etatDepuis = (src, cadre) => ({
+  t: { rot90: src?.rot90 || 0, redresser: src?.redresser || 0, miroirH: !!src?.miroirH, miroirV: !!src?.miroirV },
+  boite: src?.recadre ? { ...src.recadre } : { ...ENTIER },
+  proportion: src?.recadre && cadre && CADRES[cadre]?.ratio ? cadre : 'libre',
+});
+
 export async function ouvrirRecadrage(objetId, photoId) {
   const depart = reglagesDe(depot.obtenirObjet(objetId), photoId);
-  const t = { rot90: depart.rot90 || 0, redresser: depart.redresser || 0, miroirH: !!depart.miroirH, miroirV: !!depart.miroirV };
-  let boite = depart.recadre ? { ...depart.recadre } : { x: 0, y: 0, l: 1, h: 1 };
-  let proportion = depart.recadre ? (CADRES[depart.cadre]?.ratio ? depart.cadre : 'libre') : 'libre';
-  let image = null;   // photo tournée, sans recadrage
+  const etats = {
+    origine: etatDepuis(depart, depart.cadre),
+    retouchee: etatDepuis(depart.final, depart.final?.proportion),
+  };
+  const origineDepart = JSON.stringify(etats.origine);
+  let mode = depart.final ? 'retouchee' : (localStorage.getItem(PREF_MODE) || (depart.detoure ? 'retouchee' : 'origine'));
+  if (!etats[mode]) mode = 'origine';
+  // raccourcis vers l'état du mode affiché
+  let t, boite, proportion;
+  const charger = () => ({ t, boite, proportion } = etats[mode]);
+  const ranger = () => { etats[mode] = { t, boite, proportion }; };
+  charger();
+  let image = null;   // image affichée (tournée, sans la zone gardée)
+  let base = null, cleBase = '';   // photo retouchée, avant le recadrage final
+
+  /* Réglages « photo d'origine » tels qu'ils seront enregistrés. */
+  const reglagesOrigine = () => {
+    const e = etats.origine;
+    const full = e.boite.l > 0.999 && e.boite.h > 0.999;
+    const rc = e.proportion !== 'libre' && e.proportion !== 'original' ? e.proportion : null;
+    return { ...e.t, recadre: full ? null : { ...e.boite }, cadre: rc || 'original', zoom: 1, decalX: 0, decalY: 0 };
+  };
+  const origineModifiee = () => JSON.stringify(etats.origine) !== origineDepart;
 
   const vue = h('canvas', { class: 'recadrage-vue' });
   const cadre = h('div', { class: 'recadrage-cadre' },
@@ -26,6 +56,10 @@ export async function ouvrirRecadrage(objetId, photoId) {
   const valRedresser = h('output', {});
   const redresser = h('input', { type: 'range', min: -45, max: 45, step: 0.5, value: t.redresser, 'aria-label': 'Redresser',
     oninput: (e) => { t.redresser = Number(e.target.value); rafraichirImage(); } });
+  const segMode = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': 'Que recadrer ?' },
+    ...[['retouchee', 'La photo retouchée'], ['origine', 'La photo d’origine']].map(([k, lib]) =>
+      h('button', { type: 'button', role: 'radio', 'data-mode': k, onclick: () => changerMode(k) }, lib)));
+  const aideMode = h('p', { class: 'editeur-aide' });
   const bt = (ico, titre, fn) => h('button', { class: 'btn-ico', type: 'button', title: titre, 'aria-label': titre, html: icone(ico), onclick: fn });
 
   const dialogue = h('dialog', { class: 'editeur recadrage', 'aria-label': 'Recadrer' },
@@ -35,13 +69,14 @@ export async function ouvrirRecadrage(objetId, photoId) {
       h('button', { class: 'btn principal', type: 'button', onclick: () => fermer(true) }, h('span', { html: icone('ok', 18) }), 'Valider')),
     scene,
     h('footer', { class: 'editeur-outils' },
+      h('div', { class: 'recadrage-mode' }, h('span', { class: 'etiquette' }, 'Recadrer :'), segMode, aideMode),
       segProp,
       h('div', { class: 'rangee' },
         bt('annuler', 'Tourner à gauche', () => { t.rot90 = (t.rot90 + 3) % 4; tournerBoite(-1); rafraichirImage(); }),
         bt('retablir', 'Tourner à droite', () => { t.rot90 = (t.rot90 + 1) % 4; tournerBoite(1); rafraichirImage(); }),
         h('button', { class: 'btn petit', type: 'button', onclick: () => { t.miroirH = !t.miroirH; boite.x = 1 - boite.x - boite.l; rafraichirImage(); } }, '⇋ Miroir'),
         h('button', { class: 'btn petit', type: 'button', onclick: () => { t.miroirV = !t.miroirV; boite.y = 1 - boite.y - boite.h; rafraichirImage(); } }, '⇵ Miroir'),
-        h('button', { class: 'btn petit', type: 'button', onclick: () => { Object.assign(t, { rot90: 0, redresser: 0, miroirH: false, miroirV: false }); redresser.value = 0; boite = { x: 0, y: 0, l: 1, h: 1 }; proportion = 'libre'; rafraichirImage(); } }, 'Tout réinitialiser')),
+        h('button', { class: 'btn petit', type: 'button', onclick: () => { Object.assign(t, { rot90: 0, redresser: 0, miroirH: false, miroirV: false }); redresser.value = 0; boite = { ...ENTIER }; proportion = 'libre'; rafraichirImage(); } }, 'Tout réinitialiser')),
       h('label', { class: 'curseur editeur-reglette' }, h('span', { class: 'etiquette' }, 'Redresser', valRedresser), redresser)));
 
   /* Les quarts de tour font aussi tourner la zone gardée. */
@@ -70,9 +105,33 @@ export async function ouvrirRecadrage(objetId, photoId) {
     return { l, h: hh, x: Math.min(1 - l, Math.max(0, b.x)), y: Math.min(1 - hh, Math.max(0, b.y)) };
   };
 
+  function changerMode(k) {
+    if (k === mode) return;
+    ranger(); mode = k; charger();
+    localStorage.setItem(PREF_MODE, k);
+    redresser.value = t.redresser;
+    rafraichirImage();
+  }
+
+  /* Photo retouchée (recalculée seulement si le recadrage d'origine a changé). */
+  async function photoRetouchee() {
+    const r = { ...depart, ...(origineModifiee() ? reglagesOrigine() : {}) };
+    const cle = JSON.stringify(r);
+    if (cle !== cleBase) { base = await apercuRetouche(photoId, r, 1400); cleBase = cle; }
+    return base;
+  }
+
+  let numero = 0;
   async function rafraichirImage() {
     valRedresser.textContent = `${t.redresser > 0 ? '+' : ''}${String(t.redresser).replace('.', ',')}°`;
-    image = await apercuTransforme(photoId, t, 1400);
+    segMode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+    aideMode.textContent = mode === 'retouchee'
+      ? 'Tu coupes la photo finale, telle qu’elle est maintenant (fond, éclairage, objets placés).'
+      : 'Tu coupes la photo de départ, avant le détourage et les retouches.';
+    const n = ++numero;
+    const img = mode === 'retouchee' ? transformer(await photoRetouchee(), t, { avecRecadre: false }) : await apercuTransforme(photoId, t, 1400);
+    if (n !== numero) return;   // une demande plus récente est passée
+    image = img;
     vue.width = image.width; vue.height = image.height;
     vue.getContext('2d').drawImage(image, 0, 0);
     contraindre();
@@ -128,13 +187,13 @@ export async function ouvrirRecadrage(objetId, photoId) {
 
   async function fermer(valider) {
     if (valider) {
-      const entier = boite.l > 0.999 && boite.h > 0.999;
-      await modifierReglages(objetId, photoId, {
-        ...t,
-        recadre: entier ? null : { ...boite },
-        cadre: ratioCible() && proportion !== 'original' && proportion !== 'libre' ? proportion : 'original',
-        zoom: 1, decalX: 0, decalY: 0,
-      }, 'Recadrer');
+      ranger();
+      const e = etats.retouchee;
+      const full = e.boite.l > 0.999 && e.boite.h > 0.999;
+      const tourne = e.t.rot90 || e.t.redresser || e.t.miroirH || e.t.miroirV;
+      const patch = { final: full && !tourne ? null : { ...e.t, recadre: full ? null : { ...e.boite }, proportion: e.proportion } };
+      if (origineModifiee()) Object.assign(patch, reglagesOrigine());
+      await modifierReglages(objetId, photoId, patch, 'Recadrer');
     }
     removeEventListener('resize', majTout);
     dialogue.close(); dialogue.remove();

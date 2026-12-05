@@ -18,6 +18,9 @@ export const REGLAGES_DEFAUT = Object.freeze({
   // Recadrage libre (outil « Recadrer ») : rotation par quarts de tour, redressement fin, miroirs,
   // puis zone gardée { x, y, l, h } (entre 0 et 1) dans l'image tournée
   rot90: 0, redresser: 0, miroirH: false, miroirV: false, recadre: null,
+  // Recadrage de la photo retouchée (fond, éclairage, composition compris), même forme :
+  // { rot90, redresser, miroirH, miroirV, recadre } ou null
+  final: null,
   // Mise en valeur (voir habillage.js)
   badge: '', badgePos: 'hg', badgeCouleur: '#D9481C',
   dimL: '', dimH: '',                   // cotes affichées, ex. « 40 cm »
@@ -129,27 +132,57 @@ function vignetter(canvas, v) {
 /* ---------- Recadrage libre : rotation, redressement, miroirs, zone gardée ---------- */
 export const aTransformation = (r) => !!(r.rot90 || r.redresser || r.miroirH || r.miroirV || r.recadre);
 
-/* Applique la même transformation à la photo et à son masque (le masque est étiré à la taille de la photo). */
-export function transformer(source, r, { avecRecadre = true, largeur = source.width, hauteur = source.height } = {}) {
+/* Géométrie d'une transformation : taille de l'image tournée et matrice (source → image tournée). */
+function geometrie(r, largeur, hauteur) {
   const quart = ((r.rot90 || 0) % 4 + 4) % 4;
   const W = quart % 2 ? hauteur : largeur, H = quart % 2 ? largeur : hauteur;
   const t = ((r.redresser || 0) * Math.PI) / 180;
   // agrandissement pour que l'image redressée remplisse le cadre (pas de coins vides)
   const c = Math.abs(Math.cos(t)), si = Math.abs(Math.sin(t));
   const k = Math.max((W * c + H * si) / W, (W * si + H * c) / H);
+  const m = new DOMMatrix()
+    .translate(W / 2, H / 2).rotate((r.redresser || 0))
+    .scale(k * (r.miroirH ? -1 : 1), k * (r.miroirV ? -1 : 1))
+    .rotate(quart * 90).translate(-largeur / 2, -hauteur / 2);
+  return { W, H, m };
+}
+
+/* Applique la même transformation à la photo et à son masque (le masque est étiré à la taille de la photo). */
+export function transformer(source, r, { avecRecadre = true, largeur = source.width, hauteur = source.height } = {}) {
+  const { W, H, m } = geometrie(r, largeur, hauteur);
   const tourne = nouveauCanvas(W, H);
   const ctx = tourne.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
-  ctx.translate(W / 2, H / 2);
-  ctx.rotate(t);
-  ctx.scale(k * (r.miroirH ? -1 : 1), k * (r.miroirV ? -1 : 1));
-  ctx.rotate((quart * Math.PI) / 2);
-  ctx.drawImage(source, -largeur / 2, -hauteur / 2, largeur, hauteur);
+  ctx.setTransform(m);
+  ctx.drawImage(source, 0, 0, largeur, hauteur);
   if (!avecRecadre || !r.recadre) return tourne;
   const { x, y, l, h } = r.recadre;
   const out = nouveauCanvas(l * W, h * H);
   out.getContext('2d').drawImage(tourne, x * W, y * H, l * W, h * H, 0, 0, out.width, out.height);
   return out;
+}
+
+/* Recadrage de la photo retouchée : l'image rendue est tournée puis coupée ;
+   la zone des objets (pour les cotes) suit le même chemin. */
+const aFinal = (r) => !!(r.final && aTransformation(r.final));
+function transformerFinal(canvas, f) {
+  const { W, H, m } = geometrie(f, canvas.width, canvas.height);
+  const out = transformer(canvas, f);
+  const b = canvas.boite;
+  if (b) {
+    const pts = [[b.x, b.y], [b.x + b.l, b.y], [b.x, b.y + b.h], [b.x + b.l, b.y + b.h]].map(([x, y]) => m.transformPoint(new DOMPoint(x, y)));
+    const z = f.recadre || { x: 0, y: 0, l: 1, h: 1 };
+    const kx = out.width / (z.l * W), ky = out.height / (z.h * H);
+    const xs = pts.map((p) => Math.max(0, Math.min(out.width, (p.x - z.x * W) * kx)));
+    const ys = pts.map((p) => Math.max(0, Math.min(out.height, (p.y - z.y * H) * ky)));
+    out.boite = { x: Math.min(...xs), y: Math.min(...ys), l: Math.max(1, Math.max(...xs) - Math.min(...xs)), h: Math.max(1, Math.max(...ys) - Math.min(...ys)) };
+  }
+  return out;
+}
+
+/* Photo retouchée, sans habillage ni recadrage final : pour l'outil « Recadrer » (mode photo retouchée). */
+export async function apercuRetouche(photoId, reglages, tailleMax = 1400) {
+  return rendre(photoId, { ...reglages, final: null, badge: '', dimL: '', dimH: '', loupe: null, loupes: [], filigrane: '' }, { tailleMax });
 }
 
 /* Photo tournée (sans la zone gardée) : pour l'outil « Recadrer ». */
@@ -179,14 +212,30 @@ export async function rendre(photoId, reglages, { tailleMax = 1600 } = {}) {
   const r = { ...REGLAGES_DEFAUT, ...reglages };
   let source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
   if (!source) throw new Error('Photo introuvable');
+  // recadrage de la photo retouchée : on rend plus grand pour garder la finesse après la coupe
+  const f = aFinal(r) ? r.final : null;
+  const zoomF = f?.recadre ? Math.min(2.5, 1 / Math.max(f.recadre.l, f.recadre.h)) : 1;
+  const taille = Math.round(tailleMax * zoomF);
   let masque = r.detoure ? await bitmap(`${photoId}:masque`, async () => (await depot.lirePhoto(photoId))?.masque) : null;
   if (aTransformation(r)) {
-    const kT = Math.min(1, (tailleMax * 1.6) / Math.max(source.width, source.height));   // pas besoin de plus
+    const kT = Math.min(1, (taille * 1.6) / Math.max(source.width, source.height));   // pas besoin de plus
     const dims = { largeur: Math.round(source.width * kT), hauteur: Math.round(source.height * kT) };
     if (masque) masque = transformer(masque, r, dims);
     source = transformer(source, r, dims);
   }
-  const canvas = masque ? rendreDetouree(source, masque, r, tailleMax, photoId) : rendreSimple(source, r, tailleMax);
+  let canvas = masque ? rendreDetouree(source, masque, r, taille, photoId) : rendreSimple(source, r, taille);
+  if (f) {
+    canvas = transformerFinal(canvas, f);
+    const k = tailleMax / Math.max(canvas.width, canvas.height);
+    if (k < 1) {
+      const petit = nouveauCanvas(canvas.width * k, canvas.height * k);
+      const pc = petit.getContext('2d'); pc.imageSmoothingQuality = 'high';
+      pc.drawImage(canvas, 0, 0, petit.width, petit.height);
+      const b = canvas.boite;
+      if (b) petit.boite = { x: b.x * k, y: b.y * k, l: b.l * k, h: b.h * k };
+      canvas = petit;
+    }
+  }
   return habiller(canvas, r, canvas.boite);
 }
 

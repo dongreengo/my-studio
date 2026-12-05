@@ -393,6 +393,15 @@ details.section-studio > summary { font-family: inherit; }
 .spots-calque { position: absolute; inset: 0; }
 .spot-poignee { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 18px 6px var(--c); cursor: move; }
 .spot-poignee[aria-selected="true"] { border-color: var(--accent); }
+.spot-poignee.directionnel { border-radius: 8px; }
+.spot-faisceau { position: absolute; height: 0; border-top: 2px solid rgba(255,255,255,.9); transform-origin: 0 50%; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+.spot-faisceau.bord { border-top: 2px dashed rgba(255,255,255,.65); }
+.spot-visee { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-shadow: 0 0 0 2px rgba(0,0,0,.5); cursor: crosshair; }
+.spot-visee[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.spots-dir { display: contents; }
+.spots-dir[hidden] { display: none; }
+.recadrage-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: 100%; }
+.recadrage-mode .editeur-aide { width: auto; flex: 1 1 240px; }
 .couleurs.petites .couleur { width: 26px; height: 26px; }
 
 /* ---------- Barre de la photo : sous la photo, en bas ou en haut ---------- */

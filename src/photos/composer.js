@@ -250,7 +250,7 @@ export async function ouvrirComposer(objetId, photoId) {
     await depot.ajouterPhotos(nouvelles);
     const ids = nouvelles.map((p) => p.id);
     const avant = { photos: objet.photos, couverture: objet.couverture, reglagesPhotos: objet.reglagesPhotos };
-    const base = Object.fromEntries(Object.entries(objet.reglagesPhotos?.[photoId] || {}).filter(([k]) => !['calques', 'calquesV', 'recadre', 'rot90', 'redresser', 'miroirH', 'miroirV', 'loupe', 'loupes', 'dimL', 'dimH'].includes(k)));
+    const base = Object.fromEntries(Object.entries(objet.reglagesPhotos?.[photoId] || {}).filter(([k]) => !['final', 'calques', 'calquesV', 'recadre', 'rot90', 'redresser', 'miroirH', 'miroirV', 'loupe', 'loupes', 'dimL', 'dimH'].includes(k)));
     await historique.executer({
       libelle: `Une photo par objet (${ids.length})`,
       faire: () => {

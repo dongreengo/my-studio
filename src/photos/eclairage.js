@@ -11,7 +11,9 @@ export const ECLAIRAGE_DEFAUT = Object.freeze({
   halo: 0, haloCouleur: '#ffffff',
   contour: 0, contourCouleur: '#ffffff',
   reflet: 0,
-  spots: [],          // [{ x, y, r, force, couleur }] (x, y, r : parts du cadre)
+  spots: [],          // [{ x, y, r, force, couleur, dir, ouverture }] (x, y, r : parts du cadre)
+                      // dir (degrés, 0 = vers la droite, 90 = vers le bas) : spot directionnel, en cône ;
+                      // absent ou null = spot rond. ouverture : largeur du cône en degrés.
 });
 
 export const COULEURS_LUMIERE = [['#ffffff', 'Blanche'], ['#fff1d6', 'Chaude'], ['#dbe9ff', 'Froide'], ['#ffb066', 'Orangée'], ['#7fb2ff', 'Bleue'], ['#ff8fc7', 'Rose'], ['#9dffb0', 'Verte']];
@@ -24,6 +26,10 @@ export const AMBIANCES = {
   douce: { libelle: 'Lumière douce', e: { fond: 0.35, spots: [{ x: 0.15, y: 0.25, r: 0.8, force: 0.22, couleur: '#ffffff' }, { x: 0.85, y: 0.25, r: 0.8, force: 0.22, couleur: '#ffffff' }] } },
   contreJour: { libelle: 'Contre-jour', e: { contour: 0.75, halo: 0.45, fond: -0.3 }, fond: '#2a2a30' },
   dramatique: { libelle: 'Dramatique', e: { fond: -0.85, contour: 0.4, spots: [{ x: 0.5, y: 0.1, r: 0.5, force: 0.6, couleur: '#fff1d6' }] }, fond: '#17171b' },
+  scene: { libelle: 'Scène', e: { fond: -0.7, contour: 0.3, spots: [
+    { x: 0.08, y: -0.05, r: 1.05, force: 0.5, couleur: '#fff1d6', dir: 58, ouverture: 30 },
+    { x: 0.92, y: -0.05, r: 1.05, force: 0.4, couleur: '#dbe9ff', dir: 122, ouverture: 30 }] }, fond: '#1c1a1b' },
+  projecteur: { libelle: 'Projecteur', e: { fond: -0.35, spots: [{ x: 0.02, y: 0.02, r: 1.2, force: 0.55, couleur: '#fff8ee', dir: 42, ouverture: 38 }] } },
   vitrine: { libelle: 'Vitrine', e: { fond: 0.5, reflet: 0.35, spots: [{ x: 0.5, y: 0.0, r: 0.6, force: 0.35, couleur: '#ffffff' }] } },
   neon: { libelle: 'Néon', e: { fond: -0.5, halo: 0.7, haloCouleur: '#7fb2ff', contour: 0.6, contourCouleur: '#ff8fc7' }, fond: '#141420' },
 };
@@ -59,10 +65,30 @@ export function eclairerFond(ctx, W, H, e) {
 
 function tache(ctx, W, H, s, k = 1) {
   const R = (s.r || 0.5) * Math.max(W, H);
-  const g = ctx.createRadialGradient(s.x * W, s.y * H, 0, s.x * W, s.y * H, R);
-  const c = s.couleur || '#ffffff', f = (s.force ?? 0.4) * k;
-  g.addColorStop(0, rgba(c, f)); g.addColorStop(0.45, rgba(c, f * 0.45)); g.addColorStop(1, rgba(c, 0));
-  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const c = s.couleur || '#ffffff';
+  // un faisceau concentre la lumière : plus fort qu'un spot rond, et il éclaire bien le fond
+  const f = (s.force ?? 0.4) * (s.dir == null ? k : Math.min(1, k + 0.3) * 1.5);
+  const sx = s.x * W, sy = s.y * H;
+  if (s.dir == null) {
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+    g.addColorStop(0, rgba(c, f)); g.addColorStop(0.45, rgba(c, f * 0.45)); g.addColorStop(1, rgba(c, 0));
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+    return;
+  }
+  // Spot directionnel : faisceau en cône depuis la source, bords adoucis, plus fort au centre du faisceau
+  const t = toile(W, H);
+  const tc = t.getContext('2d');
+  const a = (s.dir * Math.PI) / 180, demi = (Math.max(4, Math.min(150, s.ouverture ?? 40)) * Math.PI) / 360;
+  const g = tc.createRadialGradient(sx, sy, 0, sx, sy, R);
+  g.addColorStop(0, rgba(c, f)); g.addColorStop(0.55, rgba(c, f * 0.6)); g.addColorStop(1, rgba(c, 0));
+  const flou = Math.max(2, R * Math.tan(demi) * 0.1);
+  tc.filter = `blur(${flou}px)`;
+  tc.fillStyle = g;
+  tc.beginPath(); tc.moveTo(sx, sy); tc.arc(sx, sy, R, a - demi, a + demi); tc.closePath(); tc.fill();
+  // cœur du faisceau, plus lumineux
+  tc.globalAlpha = 0.55;
+  tc.beginPath(); tc.moveTo(sx, sy); tc.arc(sx, sy, R * 0.9, a - demi * 0.45, a + demi * 0.45); tc.closePath(); tc.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(t, 0, 0); ctx.restore();
 }
 
 /* Derrière les objets : halo et reflet au sol. calque = objets seuls (fond transparent), boites = zones des objets. */
