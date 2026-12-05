@@ -120,7 +120,9 @@ export async function ouvrirEditeur(objetId, photoId) {
     return pts;
   }
   let debutForme = null;
-  const segMode = seg('Action', [['garder', 'Garder', 'plus'], ['enlever', 'Enlever', 'gomme']], (v) => { mode = v; });
+  /* Garder = ajouter la zone ; Enlever = la retirer ; Seulement ici = tout enlever autour (comme recadrer la sélection). */
+  const operation = (zone = true) => (mode === 'enlever' ? 'destination-out' : mode === 'seulement' && zone ? 'destination-in' : 'source-over');
+  const segMode = seg('Action', [['seulement', 'Garder seulement ça', 'recadrer'], ['enlever', 'Enlever', 'gomme'], ['garder', 'Rajouter', 'plus']], (v) => { mode = v; majBarre(); });
   const valeur = h('output', {});
   const reglette = h('input', { type: 'range', 'aria-label': 'Taille', oninput: (e) => {
     if (outil === 'baguette') tolerance = Number(e.target.value); else taille = Number(e.target.value);
@@ -155,14 +157,15 @@ export async function ouvrirEditeur(objetId, photoId) {
     Object.assign(reglette, baguette ? { min: 1, max: 80, step: 1 } : { min: 4, max: 160, step: 1 });
     reglette.value = baguette ? tolerance : taille;
     valeur.textContent = baguette ? tolerance : `${taille} px`;
+    const quoi = mode === 'enlever' ? 'à enlever' : mode === 'seulement' ? 'à garder (tout le reste sera enlevé)' : 'à garder (ajoutée à ce qui est déjà gardé)';
     aide.textContent = {
-      pinceau: `Peins sur ce que tu veux ${mode === 'garder' ? 'garder' : 'enlever'}.`,
-      lasso: `Entoure la zone à ${mode === 'garder' ? 'garder' : 'enlever'}, puis lâche.`,
-      rect: `Trace un rectangle sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
-      carre: `Trace un carré sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
-      ellipse: `Trace une ellipse sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
-      rond: `Trace un rond sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
-      baguette: `Touche une zone de couleur unie à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
+      pinceau: mode === 'enlever' ? 'Peins sur ce que tu veux enlever.' : 'Peins sur ce que tu veux garder.',
+      lasso: `Entoure la zone ${quoi}, puis lâche.`,
+      rect: `Trace un rectangle sur la zone ${quoi}.`,
+      carre: `Trace un carré sur la zone ${quoi}.`,
+      ellipse: `Trace une ellipse sur la zone ${quoi}.`,
+      rond: `Trace un rond sur la zone ${quoi}.`,
+      baguette: `Touche une zone de couleur unie ${quoi}.`,
     }[outil] + ' Deux doigts ou la molette pour zoomer.';
     btAnnuler.disabled = !pileAnnuler.length;
     btRetablir.disabled = !pileRetablir.length;
@@ -188,8 +191,8 @@ export async function ouvrirEditeur(objetId, photoId) {
       if (lassoPoints?.length > 1) {
         vc.save();
         vc.lineWidth = 2 / echelleEcran(); vc.setLineDash([8 / echelleEcran(), 6 / echelleEcran()]);
-        vc.strokeStyle = mode === 'garder' ? '#16a34a' : '#dc2626';
-        vc.fillStyle = mode === 'garder' ? 'rgba(22,163,74,.18)' : 'rgba(220,38,38,.18)';
+        vc.strokeStyle = mode === 'enlever' ? '#dc2626' : '#16a34a';
+        vc.fillStyle = mode === 'enlever' ? 'rgba(220,38,38,.18)' : 'rgba(22,163,74,.18)';
         vc.beginPath(); lassoPoints.forEach(([x, y], i) => (i ? vc.lineTo(x, y) : vc.moveTo(x, y))); vc.closePath();
         vc.fill(); vc.stroke(); vc.restore();
       }
@@ -240,7 +243,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     return [(e.clientX - r.left) * (L / r.width), (e.clientY - r.top) * (H / r.height)];
   };
   function pinceau(de, a) {
-    mc.globalCompositeOperation = mode === 'garder' ? 'source-over' : 'destination-out';
+    mc.globalCompositeOperation = operation(false);
     mc.strokeStyle = '#fff'; mc.fillStyle = '#fff';
     mc.lineCap = 'round'; mc.lineJoin = 'round';
     mc.lineWidth = taille / echelleEcran();
@@ -297,7 +300,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     if (lassoPoints) {
       if (lassoPoints.length > 2) {
         etape();
-        mc.globalCompositeOperation = mode === 'garder' ? 'source-over' : 'destination-out';
+        mc.globalCompositeOperation = operation();
         mc.fillStyle = '#fff';
         mc.beginPath(); lassoPoints.forEach(([x, y], i) => (i ? mc.lineTo(x, y) : mc.moveTo(x, y))); mc.closePath(); mc.fill();
         mc.globalCompositeOperation = 'source-over';
@@ -322,7 +325,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     const kc = calque.getContext('2d');
     kc.putImageData(img, 0, 0);
     etape();
-    mc.globalCompositeOperation = mode === 'garder' ? 'source-over' : 'destination-out';
+    mc.globalCompositeOperation = operation();
     mc.filter = 'blur(0.6px)';     // bord un peu adouci
     mc.drawImage(calque, 0, 0);
     mc.filter = 'none';
