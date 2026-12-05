@@ -14,6 +14,7 @@ import { toast } from '../ui/toast.js';
 import { nouvelObjet } from './objets.js';
 import { ouvrirSuivi } from './suivi.js';
 import { montrer } from '../ui/mise-en-page.js';
+import { ouvrirPriseDeVue, cameraDisponible } from '../photos/prisedevue.js';
 
 /* Les étapes du parcours d'un objet. « pret » passe à true quand l'étape est codée. */
 export const PARCOURS = [
@@ -107,13 +108,21 @@ export function creerAtelier() {
     if (fichiers.length) { e.preventDefault(); importer(fichiers); }
   });
 
+  /* Prise de vue guidée (caméra en direct), ou appareil photo du téléphone si indisponible. */
+  function prendrePhotos() {
+    const id = etat.objetCourantId();
+    if (!id) return;
+    if (cameraDisponible()) ouvrirPriseDeVue(id, { surPhotos: importer, repli: () => entreeAppareil.click() });
+    else entreeAppareil.click();
+  }
+
   /* ---------- Dessin ---------- */
   function boutonsImport(grand) {
     return [
       h('button', { class: `btn principal${grand ? ' grand' : ''}`, type: 'button', onclick: () => entreeGalerie.click() },
         h('span', { html: icone('galerie', 20) }), 'Choisir des photos'),
-      h('button', { class: `btn seul-mobile${grand ? ' grand' : ''}`, type: 'button', onclick: () => entreeAppareil.click() },
-        h('span', { html: icone('appareil', 20) }), 'Prendre une photo'),
+      h('button', { class: `btn${grand ? ' grand' : ''}`, type: 'button', onclick: prendrePhotos },
+        h('span', { html: icone('appareil', 20) }), 'Prise de vue guidée'),
     ];
   }
 
@@ -196,7 +205,7 @@ export function creerAtelier() {
       h('li', { class: 'ajout' },
         h('button', { type: 'button', class: 'vignette-ajout', 'aria-label': 'Ajouter des photos', title: 'Ajouter des photos', onclick: () => entreeGalerie.click() },
           h('span', { html: icone('plus', 26) })),
-        h('button', { type: 'button', class: 'vignette-ajout seul-mobile', 'aria-label': 'Prendre une photo', onclick: () => entreeAppareil.click() },
+        h('button', { type: 'button', class: 'vignette-ajout', 'aria-label': 'Prise de vue guidée', title: 'Prise de vue guidée', onclick: prendrePhotos },
           h('span', { html: icone('appareil', 26) }))),
     );
 
