@@ -16,6 +16,9 @@ import { panneauAnnonce } from './panneaux/annonce.js';
 import { creerAtelier } from './panneaux/atelier.js';
 import { ouvrirReglages } from './panneaux/reglages.js';
 import { ouvrirSuivi } from './panneaux/suivi.js';
+import { nouvelObjet } from './panneaux/objets.js';
+import { ajouterFichiers } from './photos/photos.js';
+import { android, prendrePhotosRecues } from './ui/android.js';
 
 /* Barre du haut : nom, état de la sauvegarde, annuler/rétablir, thème, réglages. */
 function creerBarre() {
@@ -83,6 +86,22 @@ function installerHorsLigne() {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (majDemandee) { majDemandee = false; location.reload(); } });
 }
 
+/* Appli Android : photos partagées depuis la galerie → un nouvel objet avec ces photos. */
+let receptionEnCours = false;
+async function recevoirPhotos() {
+  if (!android || receptionEnCours) return;
+  receptionEnCours = true;
+  try {
+    const fichiers = prendrePhotosRecues();
+    if (!fichiers.length) return;
+    await nouvelObjet();
+    const id = etat.objetCourantId();
+    const r = await ajouterFichiers(id, fichiers);
+    toast(`Nouvel objet avec ${r.ajoutees} photo${r.ajoutees > 1 ? 's' : ''}`);
+  } catch (e) { console.error(e); toast('Photos reçues illisibles.'); }
+  finally { receptionEnCours = false; }
+}
+
 async function demarrer() {
   const racine = $('#app');
   try {
@@ -104,6 +123,7 @@ async function demarrer() {
   raccourcis();
   installerHorsLigne();
   document.documentElement.classList.add('pret');
+  if (android) { window.myStudioRecevoir = recevoirPhotos; recevoirPhotos(); }
 }
 
 demarrer();

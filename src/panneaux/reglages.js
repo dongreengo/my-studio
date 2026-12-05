@@ -7,16 +7,14 @@ import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 import { APP } from '../config.js';
 import * as ia from '../ia/ia.js';
+import { telecharger } from '../export/export.js';
 import { creerSauvegardeComplete, restaurerSauvegardeComplete } from '../export/sauvegarde.js';
 import { FOURNISSEURS } from '../ia/fournisseurs.js';
 
 let dialogue = null;
 
 function telechargerFichier(nom, contenu, type) {
-  const url = URL.createObjectURL(new Blob([contenu], { type }));
-  const a = h('a', { href: url, download: nom });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return telecharger(new Blob([contenu], { type }), nom);
 }
 
 /* Sauvegarde complète (.zip avec les photos) ou légère (.json sans les photos). */
@@ -25,10 +23,10 @@ async function exporter(avecPhotos = true) {
   if (avecPhotos) {
     toast('Préparation de la sauvegarde…');
     const zip = await creerSauvegardeComplete();
-    telechargerFichier(`my-studio-sauvegarde-${jour}.zip`, zip, 'application/zip');
+    await telechargerFichier(`my-studio-sauvegarde-${jour}.zip`, zip, 'application/zip');
   } else {
     const donnees = await depot.exporterTout();
-    telechargerFichier(`my-studio-donnees-${jour}.json`, JSON.stringify(donnees, null, 1), 'application/json');
+    await telechargerFichier(`my-studio-donnees-${jour}.json`, JSON.stringify(donnees, null, 1), 'application/json');
   }
   await depot.ecrirePref('derniereSauvegarde', Date.now());
   toast('Sauvegarde téléchargée');

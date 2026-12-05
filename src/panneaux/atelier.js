@@ -152,9 +152,16 @@ export function creerAtelier() {
     chargerImage(grande, photoSel, 'image', reglages);
     const original = h('img', { class: 'apercu-img original', alt: 'Photo d’origine', 'data-photo': photoSel, draggable: 'false', hidden: true });
     const modifiee = reglages.detoure || estModifiee(reglages);
+    // Maintenir appuyé : l'original s'affiche par-dessus. Le pointeur est « capturé » pour que
+    // l'image qui apparaît sous le doigt ne fasse pas relâcher le bouton.
+    if (modifiee) chargerImage(original, photoSel, 'image');   // préchargé : affichage instantané
+    const montrerOriginal = (oui) => { original.hidden = !oui; btAvant?.classList.toggle('actif', oui); };
     const btAvant = modifiee && h('button', { class: 'btn sur-photo avant-apres', type: 'button', title: 'Maintiens appuyé pour voir l’original',
-      onpointerdown: () => { chargerImage(original, photoSel, 'image'); original.hidden = false; },
-      onpointerup: () => { original.hidden = true; }, onpointerleave: () => { original.hidden = true; }, onpointercancel: () => { original.hidden = true; },
+      onpointerdown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); montrerOriginal(true); },
+      onpointerup: () => montrerOriginal(false), onpointercancel: () => montrerOriginal(false), onlostpointercapture: () => montrerOriginal(false),
+      oncontextmenu: (e) => e.preventDefault(),
+      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); montrerOriginal(true); } },
+      onkeyup: () => montrerOriginal(false), onblur: () => montrerOriginal(false),
     }, h('span', { html: icone('oeil', 18) }), 'Original');
     const calcul = estEnCours(photoSel) && h('div', { class: 'calcul-detourage', role: 'status' }, h('span', { class: 'rond' }), h('span', { class: 'texte' }, 'Détourage…'));
 

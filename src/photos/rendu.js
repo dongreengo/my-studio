@@ -146,7 +146,8 @@ function rendreDetouree(source, masque, r, tailleMax) {
   const b = boiteMasque(decoupe);
 
   // 2) Format final : celui choisi, ou carré par défaut (le plus polyvalent)
-  const ratio = CADRES[r.cadre]?.ratio || 1;
+  // « objet » : cadre ajusté à l'objet (export PNG transparent) ; sinon le format choisi, ou carré
+  const ratio = r.cadre === 'objet' ? b.l / b.h : CADRES[r.cadre]?.ratio || 1;
   const L = ratio >= 1 ? tailleMax : tailleMax * ratio;
   const H = ratio >= 1 ? tailleMax / ratio : tailleMax;
   const canvas = nouveauCanvas(L, H);

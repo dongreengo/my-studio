@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Clé de signature : la même que Myfav's (une même clé peut signer plusieurs applis).
+// Les mots de passe sont dans « Android - signature.properties » du dossier Myfav's : ne jamais le partager.
+def sig = new Properties()
+def sigFile = rootProject.file('signature.properties')
+if (sigFile.exists()) sigFile.withInputStream { sig.load(it) }
+
+android {
+    namespace 'io.github.dongreengo.mystudio'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.dongreengo.mystudio'
+        minSdk 26
+        targetSdk 36
+        // Augmenter versionCode à chaque nouvelle publication.
+        versionCode 1
+        versionName '0.4.0'
+    }
+
+    signingConfigs {
+        release {
+            if (sig['storeFile']) {
+                storeFile file(sig['storeFile'])
+                storePassword sig['storePassword']
+                keyAlias sig['keyAlias']
+                keyPassword sig['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+}

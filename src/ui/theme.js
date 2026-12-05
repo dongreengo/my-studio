@@ -16,6 +16,7 @@ export function appliquer(theme) {
   requestAnimationFrame(() => {
     const fond = getComputedStyle(racine).getPropertyValue('--bg').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fond || '#141213');
+    window.MyStudioAndroid?.setDark?.(fond.toLowerCase() === '#141213');   // barres du téléphone (appli Android)
   });
   emettre('theme:change', actuel);
 }

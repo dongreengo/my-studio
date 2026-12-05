@@ -32,6 +32,9 @@ const P = {
   annonce: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 8h8M8 12h5"/>',
   partager: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   suivi: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>',
+  pinceau: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7.5 14.5c-2 0-3.5 1.5-3.5 3.5 0 1.2-.8 2-2 2 1 1.3 2.6 2 4.5 2 2.8 0 4.5-1.8 4.5-4.2z"/>',
+  lasso: '<ellipse cx="12" cy="9" rx="9" ry="6" stroke-dasharray="3 3"/><path d="M7 14.5c-1 1.5-.5 3.5 1.5 4s2-1.5 1-2.5"/>',
+  gomme: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.9-9.9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 19"/><path d="M22 21H7M5 11l9 9"/>',
   euro: '<path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h9M4 14h9"/>',
 };
 

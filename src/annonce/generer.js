@@ -92,6 +92,7 @@ export async function genererAvecIA(id, { signal } = {}) {
 
 /* Copie dans le presse-papiers (avec repli pour les vieux navigateurs). */
 export async function copier(texte) {
+  if (window.MyStudioAndroid) { window.MyStudioAndroid.copyText(texte); return true; }
   try { await navigator.clipboard.writeText(texte); return true; } catch {
     const zone = Object.assign(document.createElement('textarea'), { value: texte });
     zone.style.cssText = 'position:fixed;opacity:0';

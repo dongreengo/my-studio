@@ -5,6 +5,7 @@ import { rendre, reglagesDe } from '../photos/rendu.js';
 import { PLATEFORMES, plateforme } from '../plateformes/index.js';
 import { creerZip } from './zip.js';
 import { fmtPrix } from '../noyau/utils.js';
+import * as pont from '../ui/android.js';
 
 export const FORMATS = {
   jpg: { libelle: 'JPG', type: 'image/jpeg' },
@@ -63,7 +64,8 @@ export async function fichiersObjet(objet, platId, options = {}, dossier = '', s
   return fichiers;
 }
 
-export function telecharger(blob, nom) {
+export async function telecharger(blob, nom) {
+  if (pont.android) { if (!(await pont.enregistrer(blob, nom))) throw new Error('Enregistrement impossible.'); return; }
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: nom });
   document.body.append(a); a.click(); a.remove();
@@ -75,7 +77,7 @@ export async function zipObjet(objetId, options = {}, surProgression) {
   const o = depot.obtenirObjet(objetId);
   const fichiers = [];
   for (const p of PLATEFORMES) fichiers.push(...await fichiersObjet(o, p.id, options, `${p.id}/`, surProgression));
-  telecharger(await creerZip(fichiers), `${nomFichier(o.titre)}.zip`);
+  await telecharger(await creerZip(fichiers), `${nomFichier(o.titre)}.zip`);
 }
 
 /* Lot : plusieurs objets d'un coup, un dossier par objet puis par plateforme. */
@@ -92,20 +94,20 @@ export async function zipLot(ids, options = {}, surProgression) {
     for (const p of PLATEFORMES) fichiers.push(...await fichiersObjet(o, p.id, options, `${dossier}/${p.id}/`));
   }
   const jour = new Date().toISOString().slice(0, 10);
-  telecharger(await creerZip(fichiers), `my-studio-lot-${jour}.zip`);
+  await telecharger(await creerZip(fichiers), `my-studio-lot-${jour}.zip`);
 }
 
 /* Téléchargement direct des photos d'une plateforme (sans zip), utile sur téléphone. */
 export async function telechargerPhotos(objetId, platId, options = {}) {
   const o = depot.obtenirObjet(objetId);
   const fichiers = (await fichiersObjet(o, platId, options)).filter((f) => !f.nom.endsWith('.txt'));
-  for (const f of fichiers) { telecharger(f.contenu, f.nom); await new Promise((r) => setTimeout(r, 250)); }
+  for (const f of fichiers) { await telecharger(f.contenu, f.nom); if (!pont.android) await new Promise((r) => setTimeout(r, 250)); }
   return fichiers.length;
 }
 
 /* Partage natif (Android : Leboncoin, Vinted, WhatsApp…) avec les photos et le texte. */
 export function partageDisponible() {
-  return typeof navigator.canShare === 'function';
+  return !!pont.android || typeof navigator.canShare === 'function';
 }
 export async function partager(objetId, platId, options = {}) {
   const o = depot.obtenirObjet(objetId);
@@ -113,6 +115,7 @@ export async function partager(objetId, platId, options = {}) {
   const files = fichiers.map((f) => new File([f.contenu], f.nom.split('/').pop(), { type: f.contenu.type }));
   const t = o.annonce?.textes?.[platId] || {};
   const donnees = { files, title: t.titre || o.titre, text: [t.titre, t.description].filter(Boolean).join('\n\n') };
+  if (pont.android) return pont.partager(files, donnees.text, donnees.title);
   if (!navigator.canShare?.(donnees)) {
     if (navigator.canShare?.({ files })) return navigator.share({ files });
     throw new Error('Le partage de photos n’est pas disponible sur ce navigateur. Utilise « Télécharger ».');

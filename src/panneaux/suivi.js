@@ -158,8 +158,8 @@ function construire() {
     h('section', {}, tuiles),
     h('section', {}, barreFiltres,
       h('div', { class: 'rangee entre' }, resume,
-        h('button', { class: 'btn', type: 'button', onclick: () => {
-          telecharger(new Blob([csv(filtrer(depot.listerObjets()))], { type: 'text/csv' }), `my-studio-ventes-${new Date().toISOString().slice(0, 10)}.csv`);
+        h('button', { class: 'btn', type: 'button', onclick: async () => {
+          await telecharger(new Blob([csv(filtrer(depot.listerObjets()))], { type: 'text/csv' }), `my-studio-ventes-${new Date().toISOString().slice(0, 10)}.csv`);
         } }, h('span', { html: icone('telecharger', 18) }), 'Tableau (.csv)')),
       barreLot, liste));
   dialogue.addEventListener('click', (e) => { if (e.target === dialogue) dialogue.close(); });

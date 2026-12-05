@@ -190,7 +190,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 24px; ma
 .etat-calcul progress { width: 100%; accent-color: var(--accent); height: 6px; }
 
 /* Aperçu : bouton « Original » et calcul en cours */
-.avant-apres { position: absolute; top: 12px; left: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); user-select: none; touch-action: none; }
+.avant-apres { position: absolute; z-index: 3; -webkit-touch-callout: none; -webkit-user-select: none; top: 12px; left: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); user-select: none; touch-action: none; }
 .apercu-img.original { z-index: 1; background: var(--surface-2); }
 .apercu-img.calcul { opacity: .55; transition: opacity .2s; }
 .calcul-detourage {
@@ -256,3 +256,20 @@ select.champ { appearance: auto; }
 .parcours li:has(.etape-lien) { padding: 0; }
 .etape-lien { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 999px; }
 .etape-lien:hover { background: var(--surface-2); }
+.avant-apres.actif { background: var(--fg); color: var(--bg); }
+
+/* ----- Détourage à la main (plein écran) ----- */
+.editeur { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; background: var(--bg); color: var(--fg); display: none; }
+.editeur[open] { display: grid; grid-template-rows: auto 1fr auto; }
+.editeur-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.editeur-scene { position: relative; overflow: hidden; touch-action: none; user-select: none; background: var(--surface-2); }
+.editeur-vue { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: auto; box-shadow: 0 2px 16px rgba(0,0,0,.18); }
+.editeur-pinceau { position: absolute; pointer-events: none; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid #16a34a; box-shadow: 0 0 0 1px #fff; }
+.editeur-pinceau[data-mode="enlever"] { border-color: #dc2626; }
+.editeur-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--surface); }
+.editeur-outils .segments button span { display: inline-flex; margin-right: 4px; vertical-align: -3px; }
+.editeur-reglette { min-width: 180px; flex: 1; }
+.editeur-aide { margin: 0; width: 100%; font-size: .82rem; color: var(--muted); }
+.segments [data-v="garder"][aria-checked="true"] { background: #16a34a; border-color: #16a34a; color: #fff; }
+.segments [data-v="enlever"][aria-checked="true"] { background: #dc2626; border-color: #dc2626; color: #fff; }
+.mode-mobile .editeur-tete strong { display: none; }

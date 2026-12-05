@@ -8,6 +8,8 @@ import * as photos from '../photos/photos.js';
 import { REGLAGES_DEFAUT, CADRES, COULEURS_FOND, reglagesDe, reglagesAuto } from '../photos/rendu.js';
 import * as detourage from '../detourage/actions.js';
 import { modeleDejaTelecharge } from '../detourage/moteur.js';
+import { ouvrirEditeur, pngTransparent } from '../detourage/editeur.js';
+import { telecharger, nomFichier } from '../export/export.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
@@ -40,6 +42,23 @@ export const panneauStudio = {
       } catch (e) { console.error(e); toast(`Détourage impossible : ${e.message}`); }
       finally { btToutes.disabled = false; btToutes.textContent = 'Enlever le fond de toutes les photos'; }
     } }, 'Enlever le fond de toutes les photos');
+
+    /* ----- Retouche manuelle du détourage, copier l'objet ----- */
+    const btMain = h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirEditeur(o, p); } },
+      h('span', { html: icone('pinceau', 18) }), 'Corriger à la main (pinceau, lasso…)');
+    const pngObjet = async () => { const { o, p } = ids(); return pngTransparent(depot.obtenirObjet(o), p); };
+    const btCopier = h('button', { class: 'btn', type: 'button', onclick: async () => {
+      try {
+        // On passe une promesse au presse-papiers : Safari et Chrome acceptent ainsi un calcul un peu long
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngObjet() })]);
+        toast('Objet copié : colle-le (Ctrl+V) où tu veux');
+      } catch (e) { console.warn(e); toast('Copie d’image impossible ici : utilise « PNG transparent ».'); }
+    } }, h('span', { html: icone('copier', 18) }), 'Copier l’objet');
+    const btPng = h('button', { class: 'btn', type: 'button', onclick: async () => {
+      const { o } = ids();
+      await telecharger(await pngObjet(), `${nomFichier(depot.obtenirObjet(o)?.titre)}-detoure.png`);
+    } }, h('span', { html: icone('telecharger', 18) }), 'PNG transparent');
+    const ligneObjet = h('div', { class: 'rangee' }, btCopier, btPng);
 
     /* ----- Fond et ombre (photo détourée) ----- */
     const pastilles = h('div', { class: 'couleurs', role: 'radiogroup', 'aria-label': 'Couleur du fond' },
@@ -80,7 +99,7 @@ export const panneauStudio = {
     const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);
     const vide = h('p', { class: 'vide-msg' }, 'Ajoute une photo pour la retoucher.');
     const contenu = h('div', { class: 'studio' },
-      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btRemettre, btToutes),
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btRemettre, ligneObjet, btToutes),
       secFond,
       h('section', { class: 'section-studio' }, h('h3', {}, 'Format'), cadres, secRecadrage),
       h('section', { class: 'section-studio' },
@@ -116,6 +135,8 @@ export const panneauStudio = {
       const calcul = detourage.estEnCours(p);
       btDetourer.hidden = r.detoure; btDetourer.disabled = calcul;
       btRemettre.hidden = !r.detoure;
+      ligneObjet.hidden = !r.detoure;
+      btMain.disabled = calcul;
       btToutes.hidden = o.photos.length < 2;
       secFond.hidden = !r.detoure;
       secRecadrage.hidden = r.detoure;
