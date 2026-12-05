@@ -2,6 +2,7 @@
    L'original n'est jamais modifié : on « rejoue » la recette à chaque affichage ou export.
    Recette (réglages) d'une photo, rangée dans objet.reglagesPhotos[idPhoto] : voir REGLAGES_DEFAUT. */
 import * as depot from '../noyau/depot.js';
+import { habiller } from './habillage.js';
 
 export const REGLAGES_DEFAUT = Object.freeze({
   detoure: false,                       // fond enlevé ?
@@ -11,6 +12,11 @@ export const REGLAGES_DEFAUT = Object.freeze({
   cadre: 'original',                    // 'original', '1:1', '4:3', '3:4', '4:5', '9:16', '16:9'
   zoom: 1, decalX: 0, decalY: 0,        // recadrage d'une photo non détourée
   lum: 0, contraste: 0, saturation: 0, temperature: 0, nettete: 0, // -100..100 (netteté 0..100)
+  // Mise en valeur (voir habillage.js)
+  badge: '', badgePos: 'hg', badgeCouleur: '#D9481C',
+  dimL: '', dimH: '',                   // cotes affichées, ex. « 40 cm »
+  loupe: null,                          // { x, y, z } : loupe sur un défaut (x, y entre 0 et 1)
+  filigrane: '', filigraneOpacite: 0.6,
 });
 
 export const CADRES = {
@@ -104,7 +110,8 @@ export async function rendre(photoId, reglages, { tailleMax = 1600 } = {}) {
   const source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
   if (!source) throw new Error('Photo introuvable');
   const masque = r.detoure ? await bitmap(`${photoId}:masque`, async () => (await depot.lirePhoto(photoId))?.masque) : null;
-  return masque ? rendreDetouree(source, masque, r, tailleMax) : rendreSimple(source, r, tailleMax);
+  const canvas = masque ? rendreDetouree(source, masque, r, tailleMax) : rendreSimple(source, r, tailleMax);
+  return habiller(canvas, r, canvas.boite);
 }
 
 /* Photo non détourée : recadrage au format choisi (zoom + décalage), puis retouches. */
@@ -180,6 +187,7 @@ function rendreDetouree(source, masque, r, tailleMax) {
 
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(decoupe, b.x, b.y, b.l, b.h, ox, oy, ol, oh);
+  canvas.boite = { x: ox, y: oy, l: ol, h: oh };   // zone de l'objet, pour les cotes
   return canvas;
 }
 
@@ -228,5 +236,6 @@ export function urlRendu(photoId, reglages, tailleMax) {
 
 /* Une photo a-t-elle des réglages différents de l'original ? */
 export function estModifiee(reglages) {
-  return Object.keys(REGLAGES_DEFAUT).some((k) => k !== 'fond' && k !== 'ombre' && k !== 'marge' && reglages[k] !== REGLAGES_DEFAUT[k]);
+  return Object.keys(REGLAGES_DEFAUT).some((k) => !['fond', 'ombre', 'marge', 'badgePos', 'badgeCouleur', 'filigraneOpacite'].includes(k)
+    && reglages[k] !== REGLAGES_DEFAUT[k]);
 }

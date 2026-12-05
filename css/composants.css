@@ -306,3 +306,6 @@ select.champ { appearance: auto; }
 .pdv-declencheur:active { transform: scale(.94); }
 .pdv-compte { justify-self: end; font-weight: 600; }
 .pdv-tete .btn:not(.principal) { background: rgba(0,0,0,.45); color: #fff; border-color: rgba(255,255,255,.45); }
+.puces.enroule { flex-wrap: wrap; overflow: visible; }
+.choix-loupe .apercu-img { cursor: crosshair; outline: 3px dashed var(--accent); outline-offset: -3px; }
+details.section-studio > summary { font-family: inherit; }

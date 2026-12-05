@@ -166,12 +166,15 @@ export async function modifierReglages(objetId, photoId, champs, libelle = 'Rég
 export async function appliquerATous(objetId, photoId, avecMasque = new Set()) {
   const o = depot.obtenirObjet(objetId);
   if (!o) return;
-  const modele = { ...(o.reglagesPhotos?.[photoId] || {}) };
+  // Ce qui est propre à chaque photo (loupe sur un défaut, cotes, version du masque) n'est pas recopié
+  const PROPRES = ['loupe', 'dimL', 'dimH', 'masqueV'];
+  const modele = Object.fromEntries(Object.entries(o.reglagesPhotos?.[photoId] || {}).filter(([k]) => !PROPRES.includes(k)));
   const avant = o.reglagesPhotos || {};
   const apres = { ...avant };
   for (const id of o.photos) {
     if (id === photoId) continue;
-    const r = { ...modele };
+    const propres = Object.fromEntries(PROPRES.filter((k) => avant[id]?.[k] !== undefined).map((k) => [k, avant[id][k]]));
+    const r = { ...modele, ...propres };
     if (r.detoure && !avecMasque.has(id)) r.detoure = false;
     apres[id] = r;
   }

@@ -10,6 +10,9 @@ import * as detourage from '../detourage/actions.js';
 import { modeleDejaTelecharge } from '../detourage/moteur.js';
 import { ouvrirEditeur, pngTransparent } from '../detourage/editeur.js';
 import { telecharger, nomFichier } from '../export/export.js';
+import { BADGES, COULEURS_BADGE, collage } from '../photos/habillage.js';
+import { rendre } from '../photos/rendu.js';
+import { emettre } from '../noyau/bus.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
@@ -95,12 +98,57 @@ export const panneauStudio = {
       ...Object.entries(CADRES).map(([k, c]) => h('button', { type: 'button', role: 'radio', 'data-cadre': k, title: c.libelle,
         onclick: () => regler({ cadre: k }, `Format ${c.libelle}`) }, k === 'original' ? 'Original' : k)));
 
+    /* ----- Mise en valeur : badge, cotes, loupe, filigrane, collage ----- */
+    const champBadge = h('input', { class: 'champ', type: 'text', placeholder: 'Texte du badge', 'aria-label': 'Texte du badge', maxlength: 24,
+      oninput: (e) => regler({ badge: e.target.value }, 'Badge', 'badge') });
+    const pucesBadge = h('div', { class: 'puces enroule' }, ...BADGES.map((b) => h('button', { type: 'button', class: 'puce', 'data-badge': b,
+      onclick: () => { const r = reglagesDe(depot.obtenirObjet(ids().o), ids().p); regler({ badge: r.badge === b ? '' : b }, 'Badge'); } }, b)));
+    const posBadge = h('div', { class: 'segments compacts', role: 'radiogroup', 'aria-label': 'Position du badge' },
+      ...[['hg', '↖'], ['hd', '↗'], ['bg', '↙'], ['bd', '↘']].map(([k, f]) => h('button', { type: 'button', role: 'radio', 'data-pos': k, title: 'Position',
+        onclick: () => regler({ badgePos: k }, 'Position du badge') }, f)));
+    const couleursBadge = h('div', { class: 'couleurs', role: 'radiogroup', 'aria-label': 'Couleur du badge' },
+      ...COULEURS_BADGE.map((c) => h('button', { type: 'button', role: 'radio', class: 'couleur', style: `--c:${c}`, 'data-badgecouleur': c, 'aria-label': `Couleur ${c}`,
+        onclick: () => regler({ badgeCouleur: c }, 'Couleur du badge') })));
+    const champDim = (cle, lib, ph) => h('label', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, lib),
+      h('input', { class: 'champ', type: 'text', placeholder: ph, 'data-dim': cle, oninput: (e) => regler({ [cle]: e.target.value }, lib, cle) }));
+    const btLoupe = h('button', { class: 'btn', type: 'button', onclick: () => {
+      emettre('loupe:choisir', true);
+      toast('Touche le défaut sur la grande photo');
+    } }, h('span', { html: icone('recherche', 18) }), 'Loupe sur un défaut');
+    const btSansLoupe = h('button', { class: 'btn', type: 'button', onclick: () => regler({ loupe: null }, 'Retirer la loupe') }, 'Retirer la loupe');
+    const cLoupe = h('label', { class: 'curseur' }, h('span', { class: 'etiquette' }, 'Grossissement', h('output')),
+      h('input', { type: 'range', min: 1.5, max: 5, step: 0.1, 'aria-label': 'Grossissement',
+        oninput: (e) => { const r = reglagesDe(depot.obtenirObjet(ids().o), ids().p); if (r.loupe) regler({ loupe: { ...r.loupe, z: Number(e.target.value) } }, 'Grossissement', 'loupez'); } }));
+    const champFiligrane = h('input', { class: 'champ', type: 'text', placeholder: 'Ex. : @mon-vinted', 'aria-label': 'Filigrane', maxlength: 40,
+      oninput: (e) => regler({ filigrane: e.target.value }, 'Filigrane', 'filigrane') });
+    const btCollage = h('button', { class: 'btn large', type: 'button', onclick: async () => {
+      const { o } = ids(); const obj = depot.obtenirObjet(o);
+      if (!obj || obj.photos.length < 2) { toast('Il faut au moins 2 photos.'); return; }
+      btCollage.disabled = true;
+      try {
+        const images = [];
+        for (const pid of obj.photos.slice(0, 4)) images.push(await rendre(pid, { ...reglagesDe(obj, pid), badge: '', filigrane: '', loupe: null, dimL: '', dimH: '' }, { tailleMax: 1200 }));
+        const blob = await collage(images).convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+        const r = await photos.ajouterFichiers(o, [new File([blob], 'collage.jpg', { type: 'image/jpeg' })]);
+        toast(r.ajoutees ? `Collage de ${images.length} photos ajouté à la fin` : 'Collage impossible (30 photos maximum).');
+      } finally { btCollage.disabled = false; }
+    } }, 'Créer un collage des 4 premières photos');
+    const secValeur = h('details', { class: 'pli section-studio' },
+      h('summary', {}, 'Mise en valeur'),
+      h('div', { class: 'formulaire' },
+        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Badge'), pucesBadge, champBadge, h('div', { class: 'rangee' }, posBadge, couleursBadge)),
+        h('div', { class: 'grille-prix' }, champDim('dimL', 'Largeur', '40 cm'), champDim('dimH', 'Hauteur', '30 cm')),
+        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Défaut'), h('div', { class: 'rangee' }, btLoupe, btSansLoupe), cLoupe),
+        h('label', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Filigrane (bas à droite)'), champFiligrane),
+        btCollage));
+
     const secFond = h('section', { class: 'section-studio' }, h('h3', {}, 'Fond et ombre'), pastilles, cOmbre, cMarge);
     const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);
     const vide = h('p', { class: 'vide-msg' }, 'Ajoute une photo pour la retoucher.');
     const contenu = h('div', { class: 'studio' },
       h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btRemettre, ligneObjet, btToutes),
       secFond,
+      secValeur,
       h('section', { class: 'section-studio' }, h('h3', {}, 'Format'), cadres, secRecadrage),
       h('section', { class: 'section-studio' },
         h('div', { class: 'titre-section' }, h('h3', {}, 'Retouches'),
@@ -143,6 +191,16 @@ export const panneauStudio = {
       pastilles.querySelectorAll('[data-couleur]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.couleur === r.fond)));
       cadres.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cadre === r.cadre)));
       for (const c of [cOmbre, cMarge, cZoom, cX, cY, ...retouches]) c.maj(r);
+      // Mise en valeur (sans écraser une saisie en cours)
+      if (document.activeElement !== champBadge) champBadge.value = r.badge;
+      if (document.activeElement !== champFiligrane) champFiligrane.value = r.filigrane;
+      secValeur.querySelectorAll('[data-dim]').forEach((el) => { if (document.activeElement !== el) el.value = r[el.dataset.dim]; });
+      pucesBadge.querySelectorAll('[data-badge]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.badge === r.badge)));
+      posBadge.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pos === r.badgePos)));
+      couleursBadge.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.badgecouleur === r.badgeCouleur)));
+      btSansLoupe.hidden = !r.loupe; cLoupe.hidden = !r.loupe;
+      if (r.loupe) { cLoupe.querySelector('input').value = r.loupe.z || 2.5; cLoupe.querySelector('output').textContent = `×${(r.loupe.z || 2.5).toFixed(1).replace('.', ',')}`; }
+      btCollage.hidden = o.photos.length < 2;
     }
 
     ecouter('detourage:etat', (e) => {

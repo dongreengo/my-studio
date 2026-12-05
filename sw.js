@@ -1,6 +1,6 @@
 /* Service worker : garde une copie de l'appli sur l'appareil pour qu'elle marche hors ligne.
    À CHAQUE MISE À JOUR : augmenter VERSION (même numéro que src/config.js) et compléter FICHIERS si besoin. */
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const CACHE = `my-studio-${VERSION}`;
 
 /* Fichiers gardés dès l'installation. Les gros fichiers (moteur de détourage .wasm, modèle)
@@ -14,7 +14,7 @@ const FICHIERS = [
   './src/noyau/bus.js', './src/noyau/utils.js', './src/noyau/stockage.js', './src/noyau/depot.js',
   './src/noyau/historique.js', './src/noyau/etat.js',
   './src/ui/icones.js', './src/ui/theme.js', './src/ui/toast.js', './src/ui/mise-en-page.js',
-  './src/photos/photos.js', './src/photos/rendu.js', './src/photos/prisedevue.js',
+  './src/photos/photos.js', './src/photos/rendu.js', './src/photos/prisedevue.js', './src/photos/habillage.js',
   './src/detourage/moteur.js', './src/detourage/travailleur.js', './src/detourage/actions.js', './src/detourage/editeur.js', './src/ui/android.js',
   './vendor/onnxruntime/ort.wasm.min.mjs', './vendor/onnxruntime/ort-wasm-simd-threaded.mjs',
   './src/panneaux/objets.js', './src/panneaux/studio.js', './src/panneaux/fiche.js', './src/panneaux/atelier.js', './src/panneaux/reglages.js',

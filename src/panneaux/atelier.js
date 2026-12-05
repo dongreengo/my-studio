@@ -21,7 +21,7 @@ export const PARCOURS = [
   { id: 'photos', libelle: 'Photos', pret: true },
   { id: 'detourage', libelle: 'Détourage', pret: true },
   { id: 'retouches', libelle: 'Retouches', pret: true },
-  { id: 'valeur', libelle: 'Mise en valeur', pret: false },
+  { id: 'valeur', libelle: 'Mise en valeur', pret: true, panneau: 'studio' },
   { id: 'rotation', libelle: 'Rotation 360°', pret: false },
   { id: 'annonce', libelle: 'Annonce', pret: true, panneau: 'annonce' },
   { id: 'export', libelle: 'Export', pret: true, panneau: 'annonce' },
@@ -107,6 +107,25 @@ export function creerAtelier() {
     const fichiers = [...(e.clipboardData?.files || [])].filter(photos.estImage);
     if (fichiers.length) { e.preventDefault(); importer(fichiers); }
   });
+
+  /* Loupe : après « Loupe sur un défaut », le prochain toucher sur la grande photo choisit le point. */
+  let choixLoupe = false;
+  ecouter('loupe:choisir', () => { choixLoupe = true; zone.classList.add('choix-loupe'); });
+  zone.addEventListener('click', (e) => {
+    if (!choixLoupe) return;
+    const img = e.target.closest('.apercu-img');
+    if (!img || !img.naturalWidth) return;
+    // Position dans l'image affichée (object-fit: contain laisse des bandes autour)
+    const r = img.getBoundingClientRect();
+    const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const l = img.naturalWidth * k, hh = img.naturalHeight * k;
+    const x = (e.clientX - r.left - (r.width - l) / 2) / l, y = (e.clientY - r.top - (r.height - hh) / 2) / hh;
+    if (x < 0 || y < 0 || x > 1 || y > 1) return;
+    choixLoupe = false; zone.classList.remove('choix-loupe');
+    const o = etat.objetCourantId(), p = etat.photoCouranteId();
+    const avant = reglagesDe(depot.obtenirObjet(o), p).loupe;
+    photos.modifierReglages(o, p, { loupe: { x, y, z: avant?.z || 2.5 } }, 'Loupe sur un défaut');
+  }, true);
 
   /* Prise de vue guidée (caméra en direct), ou appareil photo du téléphone si indisponible. */
   function prendrePhotos() {
