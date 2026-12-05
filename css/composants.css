@@ -372,3 +372,25 @@ details.section-studio > summary { font-family: inherit; }
 /* Parcours sur plusieurs lignes quand la place manque (PC) */
 /* Numéros d'étapes dans l'en-tête des panneaux (visibles aussi panneau replié) */
 .panneau-etapes { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .72rem; font-weight: 700; line-height: 1.4; }
+
+/* ---------- Composer (objets séparés) ---------- */
+.composer .editeur-corps { display: flex; min-height: 0; }
+.composer-scene { flex: 1; min-width: 0; position: relative; background: #1b1b1f; }
+.composer-vue { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); touch-action: none; cursor: grab; box-shadow: 0 2px 16px rgba(0,0,0,.3); }
+.composer-liste { width: 190px; flex: none; overflow-y: auto; padding: 10px; border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.calque-ligne { display: flex; align-items: center; gap: 4px; border-radius: 10px; }
+.calque-ligne[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); outline: 2px solid var(--accent); }
+.calque-choix { flex: 1; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--fg); font: inherit; font-size: .85rem; padding: 4px; cursor: pointer; text-align: left; }
+.calque-choix canvas { width: 40px; height: 40px; border-radius: 8px; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+.composer-pied { flex-direction: column; align-items: stretch; flex-wrap: nowrap; max-height: 36dvh; overflow-y: auto; }
+.composer-objet.inactif { opacity: .5; }
+@media (max-width: 700px) { .composer .editeur-corps { flex-direction: column; } .composer-liste { width: auto; flex-direction: row; flex-wrap: wrap; border-left: 0; border-top: 1px solid var(--line); max-height: 120px; } }
+
+/* ---------- Spots de lumière ---------- */
+.spots-scene { touch-action: none; position: relative; }
+.spots-support { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; }
+.spots-apercu { display: block; max-width: calc(100vw - 48px); max-height: calc(100dvh - 260px); user-select: none; -webkit-user-drag: none; }
+.spots-calque { position: absolute; inset: 0; }
+.spot-poignee { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 18px 6px var(--c); cursor: move; }
+.spot-poignee[aria-selected="true"] { border-color: var(--accent); }
+.couleurs.petites .couleur { width: 26px; height: 26px; }

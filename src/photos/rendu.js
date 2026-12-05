@@ -3,6 +3,8 @@
    Recette (réglages) d'une photo, rangée dans objet.reglagesPhotos[idPhoto] : voir REGLAGES_DEFAUT. */
 import * as depot from '../noyau/depot.js';
 import { habiller } from './habillage.js';
+import { decouperObjets, calquesParDefaut, compositionValide, dessinerCalque, boiteCalque, ombreCalque } from './calques.js';
+import { lireEclairage, aEclairage, eclairerFond, derriereObjets, surObjets, eclairerPhoto } from './eclairage.js';
 
 export const REGLAGES_DEFAUT = Object.freeze({
   detoure: false,                       // fond enlevé ?
@@ -22,6 +24,9 @@ export const REGLAGES_DEFAUT = Object.freeze({
   loupe: null,                          // ancienne loupe unique { x, y, z } (reprise dans « loupes »)
   loupes: [],                           // loupes sur les défauts (voir habillage.js)
   filigrane: '', filigraneOpacite: 0.6,
+  // Éclairage (voir eclairage.js) et objets séparés placés à la main (voir calques.js)
+  eclairage: null,
+  calques: null, calquesV: 0,
 });
 
 export const CADRES = {
@@ -181,7 +186,7 @@ export async function rendre(photoId, reglages, { tailleMax = 1600 } = {}) {
     if (masque) masque = transformer(masque, r, dims);
     source = transformer(source, r, dims);
   }
-  const canvas = masque ? rendreDetouree(source, masque, r, tailleMax) : rendreSimple(source, r, tailleMax);
+  const canvas = masque ? rendreDetouree(source, masque, r, tailleMax, photoId) : rendreSimple(source, r, tailleMax);
   return habiller(canvas, r, canvas.boite);
 }
 
@@ -203,12 +208,15 @@ function rendreSimple(source, r, tailleMax) {
   ctx.drawImage(source, cx, cy, cl, ch, 0, 0, canvas.width, canvas.height);
   ctx.filter = 'none';
   retouchesPixels(canvas, r);
+  eclairerPhoto(canvas, lireEclairage(r));
   return canvas;
 }
 
-/* Photo détourée : objet découpé, recentré et mis à l'échelle sur le fond, avec une ombre au sol. */
-function rendreDetouree(source, masque, r, tailleMax) {
-  // 1) Découpe à la taille de travail
+/* Clé de cache des objets séparés : même photo, même masque, même transformation, même taille. */
+const cleObjets = (photoId, r, lt, ht) => `${photoId}|${r.masqueV ?? 0}|${r.rot90}|${r.redresser}|${r.miroirH}|${r.miroirV}|${JSON.stringify(r.recadre)}|${lt}x${ht}`;
+
+/* Découpe de l'objet à la taille de travail, retouches comprises. */
+function decouper(source, masque, r, tailleMax) {
   const kSrc = Math.min(1, (tailleMax * 1.2) / Math.max(source.width, source.height));
   const lt = Math.round(source.width * kSrc), ht = Math.round(source.height * kSrc);
   const decoupe = nouveauCanvas(lt, ht);
@@ -221,45 +229,95 @@ function rendreDetouree(source, masque, r, tailleMax) {
   dc.filter = 'none';
   dc.globalCompositeOperation = 'source-over';
   retouchesPixels(decoupe, r);
-  const b = boiteMasque(decoupe);
+  return decoupe;
+}
 
-  // 2) Format final : celui choisi, ou carré par défaut (le plus polyvalent)
-  // « objet » : cadre ajusté à l'objet (export PNG transparent) ; sinon le format choisi, ou carré
-  const ratio = r.cadre === 'objet' ? b.l / b.h : CADRES[r.cadre]?.ratio || 1;
-  const L = ratio >= 1 ? tailleMax : tailleMax * ratio;
-  const H = ratio >= 1 ? tailleMax / ratio : tailleMax;
+/* Taille du cadre final : format choisi, ou carré par défaut (le plus polyvalent). */
+function tailleCadre(r, tailleMax, ratioObjet) {
+  const ratio = r.cadre === 'objet' ? ratioObjet : CADRES[r.cadre]?.ratio || 1;
+  return { L: ratio >= 1 ? tailleMax : tailleMax * ratio, H: ratio >= 1 ? tailleMax / ratio : tailleMax };
+}
+
+/* Photo détourée : objet découpé, recentré et mis à l'échelle sur le fond, avec une ombre au sol.
+   Avec une composition (objets placés à la main), chaque objet est dessiné à sa place. Puis l'éclairage. */
+function rendreDetouree(source, masque, r, tailleMax, photoId) {
+  const decoupe = decouper(source, masque, r, tailleMax);
+  const b = boiteMasque(decoupe);
+  let objets = null;
+  if (Array.isArray(r.calques) && r.calques.length) {
+    objets = decouperObjets(decoupe, cleObjets(photoId, r, decoupe.width, decoupe.height));
+    if (!compositionValide(r, objets.length)) objets = null;
+  }
+  const e = lireEclairage(r);
+  const { L, H } = tailleCadre(r, tailleMax, b.l / b.h);
   const canvas = nouveauCanvas(L, H);
+  const W = canvas.width, Hc = canvas.height;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = r.fond;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, W, Hc);
+  if (r.fond !== 'transparent' && aEclairage(e)) eclairerFond(ctx, W, Hc, e);
 
-  // 3) Mise à l'échelle automatique : l'objet occupe tout l'espace moins la marge, centré, un peu bas
-  const libreL = canvas.width * (1 - 2 * r.marge), libreH = canvas.height * (1 - 2 * r.marge);
-  const k = Math.min(libreL / b.l, libreH / b.h);
-  const ol = b.l * k, oh = b.h * k;
-  const ox = (canvas.width - ol) / 2;
-  const oy = (canvas.height - oh) / 2 + canvas.height * r.marge * 0.25;
-
-  // 4) Ombre au sol : ellipse douce sous l'objet
-  if (r.ombre > 0) {
-    const cx = ox + ol / 2, cy = oy + oh;
-    const rx = ol * 0.48, ry = Math.max(4, Math.min(oh * 0.06, ol * 0.07));
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, ry / rx);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    g.addColorStop(0, `rgba(0,0,0,${0.55 * r.ombre})`);
-    g.addColorStop(0.55, `rgba(0,0,0,${0.22 * r.ombre})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+  // Les objets sur un calque à part (pour l'éclairage), les ombres directement sur le fond
+  const calque = nouveauCanvas(W, Hc);
+  const cc = calque.getContext('2d');
+  cc.imageSmoothingQuality = 'high';
+  const boites = [];
+  if (objets) {
+    for (const c of r.calques) {
+      const o = objets[c.i];
+      if (!o || c.cache) continue;
+      const bc = boiteCalque(o, c, W, Hc);
+      bc.dessiner = (x) => dessinerCalque(x, o, c, W, Hc);
+      boites.push(bc);
+      ombreCalque(ctx, bc, r.ombre);
+      dessinerCalque(cc, o, c, W, Hc);
+    }
+  } else {
+    // Mise à l'échelle automatique : l'objet occupe tout l'espace moins la marge, centré, un peu bas
+    const libreL = W * (1 - 2 * r.marge), libreH = Hc * (1 - 2 * r.marge);
+    const k = Math.min(libreL / b.l, libreH / b.h);
+    const ol = b.l * k, oh = b.h * k;
+    const ox = (W - ol) / 2;
+    const oy = (Hc - oh) / 2 + Hc * r.marge * 0.25;
+    boites.push({ x: ox, y: oy, l: ol, h: oh, dessiner: (x) => x.drawImage(decoupe, b.x, b.y, b.l, b.h, ox, oy, ol, oh) });
+    ombreCalque(ctx, boites[0], r.ombre);
+    cc.drawImage(decoupe, b.x, b.y, b.l, b.h, ox, oy, ol, oh);
   }
-
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(decoupe, b.x, b.y, b.l, b.h, ox, oy, ol, oh);
-  canvas.boite = { x: ox, y: oy, l: ol, h: oh };   // zone de l'objet, pour les cotes
+  if (aEclairage(e)) {
+    derriereObjets(ctx, calque, W, Hc, e, boites);
+    surObjets(calque, W, Hc, e);
+  }
+  ctx.drawImage(calque, 0, 0);
+  // zone de tous les objets, pour les cotes
+  const x0 = Math.min(...boites.map((q) => q.x)), y0 = Math.min(...boites.map((q) => q.y));
+  const x1 = Math.max(...boites.map((q) => q.x + q.l)), y1 = Math.max(...boites.map((q) => q.y + q.h));
+  canvas.boite = boites.length ? { x: x0, y: y0, l: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, l: W, h: Hc };
+  if (!boites.length) canvas.boite = { x: 0, y: 0, l: W, h: Hc };
   return canvas;
+}
+
+/* Pour l'écran « Composer » : objets séparés (retouches comprises), taille du cadre et placement actuel. */
+export async function preparerComposition(photoId, reglages, tailleMax = 1200) {
+  const r = { ...REGLAGES_DEFAUT, ...reglages };
+  let source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
+  let masque = await bitmap(`${photoId}:masque`, async () => (await depot.lirePhoto(photoId))?.masque);
+  if (!source || !masque) return null;
+  if (aTransformation(r)) {
+    const kT = Math.min(1, (tailleMax * 1.6) / Math.max(source.width, source.height));
+    const dims = { largeur: Math.round(source.width * kT), hauteur: Math.round(source.height * kT) };
+    masque = transformer(masque, r, dims);
+    source = transformer(source, r, dims);
+  }
+  const decoupe = decouper(source, masque, r, tailleMax);
+  const b = boiteMasque(decoupe);
+  const objets = decouperObjets(decoupe, cleObjets(photoId, r, decoupe.width, decoupe.height));
+  const { L, H } = tailleCadre({ ...r, cadre: r.cadre === 'objet' ? '1:1' : r.cadre }, tailleMax, 1);
+  const W = Math.round(L), Hc = Math.round(H);
+  const defaut = calquesParDefaut(objets, b, W, Hc, r.marge);
+  const calques = compositionValide(r, objets.length) ? r.calques.map((c) => ({ ...c })) : defaut;
+  // les objets ajoutés depuis (absents de la composition) sont remis à leur place d'origine
+  for (const d of defaut) if (!calques.some((c) => c.i === d.i)) calques.push(d);
+  return { objets, W, H: Hc, calques, defaut, decoupe, r };
 }
 
 /* ---------- Réglage automatique ---------- */
@@ -307,6 +365,7 @@ export function urlRendu(photoId, reglages, tailleMax) {
 
 /* Une photo a-t-elle des réglages différents de l'original ? */
 export function estModifiee(reglages) {
-  return Object.keys(REGLAGES_DEFAUT).some((k) => !['fond', 'ombre', 'marge', 'badgePos', 'badgeCouleur', 'filigraneOpacite'].includes(k)
-    && reglages[k] !== REGLAGES_DEFAUT[k]);
+  const pareil = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return Object.keys(REGLAGES_DEFAUT).some((k) => !['fond', 'ombre', 'marge', 'badgePos', 'badgeCouleur', 'filigraneOpacite', 'calquesV'].includes(k)
+    && !pareil(reglages[k], REGLAGES_DEFAUT[k]));
 }

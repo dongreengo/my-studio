@@ -16,6 +16,9 @@ import { emettre } from '../noyau/bus.js';
 import { ouvrirRotation } from '../rotation/rotation.js';
 import { ouvrirRecadrage } from '../photos/recadrage.js';
 import { ouvrirLoupes } from '../photos/loupes.js';
+import { ouvrirComposer } from '../photos/composer.js';
+import { ouvrirSpots } from '../photos/spots.js';
+import { AMBIANCES, lireEclairage, COULEURS_LUMIERE, ECLAIRAGE_DEFAUT } from '../photos/eclairage.js';
 import { loupesDe } from '../photos/habillage.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
@@ -154,11 +157,66 @@ export const panneauStudio = {
           h('span', { html: icone('rotation', 18) }), 'Rotation 360° (vidéo, GIF)')));
 
     const secFond = h('section', { class: 'section-studio' }, h('h3', {}, 'Fond et ombre'), pastilles, cOmbre, cMarge);
+
+    /* ----- Composer : objets séparés ----- */
+    const btComposer = h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirComposer(o, p); } },
+      h('span', { html: icone('objets', 18) }), 'Composer : bouger, tourner chaque objet…');
+
+    /* ----- Éclairage ----- */
+    const reglerEclairage = (champs, libelle, fusion) => {
+      const { o, p } = ids(); if (!o || !p) return;
+      const e = lireEclairage(reglagesDe(depot.obtenirObjet(o), p));
+      regler({ eclairage: { ...e, ...champs } }, libelle, fusion);
+    };
+    const pucesAmbiance = h('div', { class: 'puces enroule' }, ...Object.entries(AMBIANCES).map(([k, a]) => h('button', { type: 'button', class: 'puce', 'data-ambiance': k,
+      onclick: () => regler({ eclairage: { ...ECLAIRAGE_DEFAUT, ...a.e, ambiance: k }, ...(a.fond ? { fond: a.fond } : {}) }, `Ambiance ${a.libelle}`) }, a.libelle)));
+    const curseurE = (cle, libelle, min, max, pas) => {
+      const valeur = h('output');
+      const entree = h('input', { type: 'range', min, max, step: pas, 'aria-label': libelle,
+        oninput: (e) => { const v = Number(e.target.value); valeur.textContent = signe(Math.round(v * 100)); reglerEclairage({ [cle]: v }, libelle, `ecl-${cle}`); },
+        ondblclick: () => reglerEclairage({ [cle]: 0 }, libelle) });
+      const bloc = h('label', { class: 'curseur' }, h('span', { class: 'etiquette' }, libelle, valeur), entree);
+      bloc.maj = (e) => { if (document.activeElement !== entree) entree.value = e[cle]; valeur.textContent = signe(Math.round(e[cle] * 100)); };
+      return bloc;
+    };
+    const couleursE = (cle, libelle) => {
+      const el = h('div', { class: 'couleurs petites', role: 'radiogroup', 'aria-label': libelle },
+        ...COULEURS_LUMIERE.map(([c, lib]) => h('button', { type: 'button', role: 'radio', class: 'couleur', style: `--c:${c}`, 'data-c': c, title: lib, 'aria-label': `${libelle} ${lib}`,
+          onclick: () => reglerEclairage({ [cle]: c }, libelle) })));
+      el.maj = (e) => el.querySelectorAll('[data-c]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.c === e[cle])));
+      return el;
+    };
+    const cFondL = curseurE('fond', 'Lumière du fond', -1, 1, 0.05);
+    const cHalo = curseurE('halo', 'Halo derrière l’objet', 0, 1, 0.05);
+    const coulHalo = couleursE('haloCouleur', 'Couleur du halo');
+    const cContour = curseurE('contour', 'Contour lumineux (contre-jour)', 0, 1, 0.05);
+    const coulContour = couleursE('contourCouleur', 'Couleur du contour');
+    const cReflet = curseurE('reflet', 'Reflet au sol', 0, 1, 0.05);
+    const btSpots = h('button', { class: 'btn', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirSpots(o, p); } },
+      h('span', { html: icone('soleil', 18) }), h('span', { class: 'libelle-spots' }, 'Placer des spots…'));
+    const btSansSpots = h('button', { class: 'btn', type: 'button', onclick: () => reglerEclairage({ spots: [] }, 'Retirer les spots') }, 'Retirer');
+    const noteDetoure = h('p', { class: 'aide' }, 'Halo, contour et reflet demandent une photo détourée. Les spots marchent partout.');
+    const secEclairage = h('details', { class: 'pli section-studio' },
+      h('summary', {}, 'Éclairage'),
+      h('div', { class: 'formulaire' },
+        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Ambiance'), pucesAmbiance),
+        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Spots'), h('div', { class: 'rangee' }, btSpots, btSansSpots)),
+        cFondL, cHalo, coulHalo, cContour, coulContour, cReflet, noteDetoure,
+        h('button', { class: 'btn petit', type: 'button', onclick: () => regler({ eclairage: null }, 'Sans éclairage') }, 'Remettre à zéro')));
+    const majEclairage = (r) => {
+      const e = lireEclairage(r);
+      for (const c of [cFondL, cHalo, cContour, cReflet, coulHalo, coulContour]) c.maj(e);
+      pucesAmbiance.querySelectorAll('[data-ambiance]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ambiance === (r.eclairage?.ambiance || 'aucune'))));
+      btSpots.querySelector('.libelle-spots').textContent = e.spots.length ? `Spots (${e.spots.length})…` : 'Placer des spots…';
+      btSansSpots.hidden = !e.spots.length;
+      noteDetoure.hidden = !!r.detoure;
+    };
     const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);
     const vide = h('p', { class: 'vide-msg' }, 'Ajoute une photo pour la retoucher.');
     const contenu = h('div', { class: 'studio' },
-      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btRefaire, btRemettre, ligneObjet, btToutes),
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btComposer, btRefaire, btRemettre, ligneObjet, btToutes),
       secFond,
+      secEclairage,
       secValeur,
       h('section', { class: 'section-studio' }, h('h3', {}, 'Format'),
         h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirRecadrage(o, p); } },
@@ -197,6 +255,8 @@ export const panneauStudio = {
       const calcul = detourage.estEnCours(p);
       btDetourer.hidden = r.detoure; btDetourer.disabled = calcul;
       btRemettre.hidden = !r.detoure;
+      btComposer.hidden = !r.detoure;
+      majEclairage(r);
       ligneObjet.hidden = !r.detoure;
       btRefaire.hidden = !r.detoure; btRefaire.disabled = calcul;
       btMain.disabled = calcul;

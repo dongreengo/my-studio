@@ -167,7 +167,7 @@ export async function appliquerATous(objetId, photoId, avecMasque = new Set()) {
   const o = depot.obtenirObjet(objetId);
   if (!o) return;
   // Ce qui est propre à chaque photo (loupe sur un défaut, cotes, version du masque) n'est pas recopié
-  const PROPRES = ['loupe', 'loupes', 'dimL', 'dimH', 'masqueV', 'recadre', 'rot90', 'redresser', 'miroirH', 'miroirV'];
+  const PROPRES = ['loupe', 'loupes', 'calques', 'calquesV', 'dimL', 'dimH', 'masqueV', 'recadre', 'rot90', 'redresser', 'miroirH', 'miroirV'];
   const modele = Object.fromEntries(Object.entries(o.reglagesPhotos?.[photoId] || {}).filter(([k]) => !PROPRES.includes(k)));
   const avant = o.reglagesPhotos || {};
   const apres = { ...avant };
