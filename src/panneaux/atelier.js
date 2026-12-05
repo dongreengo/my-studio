@@ -13,6 +13,8 @@ import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 import { nouvelObjet } from './objets.js';
 import { ouvrirSuivi } from './suivi.js';
+import { ouvrirRotation } from '../rotation/rotation.js';
+const ouvrirRotationCourante = () => { const o = etat.objetCourantId(); if (o) ouvrirRotation(o, etat.photoCouranteId()); };
 import { montrer } from '../ui/mise-en-page.js';
 import { ouvrirPriseDeVue, cameraDisponible } from '../photos/prisedevue.js';
 
@@ -22,7 +24,7 @@ export const PARCOURS = [
   { id: 'detourage', libelle: 'Détourage', pret: true },
   { id: 'retouches', libelle: 'Retouches', pret: true },
   { id: 'valeur', libelle: 'Mise en valeur', pret: true, panneau: 'studio' },
-  { id: 'rotation', libelle: 'Rotation 360°', pret: false },
+  { id: 'rotation', libelle: 'Rotation 360°', pret: true, rotation: true },
   { id: 'annonce', libelle: 'Annonce', pret: true, panneau: 'annonce' },
   { id: 'export', libelle: 'Export', pret: true, panneau: 'annonce' },
   { id: 'suivi', libelle: 'Suivi', pret: true, suivi: true },
@@ -52,8 +54,8 @@ export function creerAtelier() {
   const tete = h('header', { class: 'atelier-tete' });
   const parcours = h('ol', { class: 'parcours', 'aria-label': 'Parcours de l’objet' },
     ...PARCOURS.map((e, i) => h('li', { class: e.pret ? 'pret' : 'bientot' },
-      (e.panneau || e.suivi)
-        ? h('button', { type: 'button', class: 'etape-lien', onclick: () => (e.suivi ? ouvrirSuivi() : montrer(e.panneau)) }, h('span', { class: 'num' }, i + 1), e.libelle)
+      (e.panneau || e.suivi || e.rotation)
+        ? h('button', { type: 'button', class: 'etape-lien', onclick: () => (e.suivi ? ouvrirSuivi() : e.rotation ? ouvrirRotationCourante() : montrer(e.panneau)) }, h('span', { class: 'num' }, i + 1), e.libelle)
         : [h('span', { class: 'num' }, i + 1), e.libelle])));
   const scene = h('div', { class: 'scene' });
   const progression = h('div', { class: 'progression', hidden: true, role: 'status' });

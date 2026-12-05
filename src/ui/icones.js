@@ -36,6 +36,9 @@ const P = {
   lasso: '<ellipse cx="12" cy="9" rx="9" ry="6" stroke-dasharray="3 3"/><path d="M7 14.5c-1 1.5-.5 3.5 1.5 4s2-1.5 1-2.5"/>',
   gomme: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.9-9.9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 19"/><path d="M22 21H7M5 11l9 9"/>',
   grille: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  lecture: '<path d="M7 4.5v15l12-7.5z"/>',
+  rotation: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>',
   euro: '<path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h9M4 14h9"/>',
 };
 

@@ -13,6 +13,7 @@ import { telecharger, nomFichier } from '../export/export.js';
 import { BADGES, COULEURS_BADGE, collage } from '../photos/habillage.js';
 import { rendre } from '../photos/rendu.js';
 import { emettre } from '../noyau/bus.js';
+import { ouvrirRotation } from '../rotation/rotation.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
@@ -140,7 +141,9 @@ export const panneauStudio = {
         h('div', { class: 'grille-prix' }, champDim('dimL', 'Largeur', '40 cm'), champDim('dimH', 'Hauteur', '30 cm')),
         h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Défaut'), h('div', { class: 'rangee' }, btLoupe, btSansLoupe), cLoupe),
         h('label', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Filigrane (bas à droite)'), champFiligrane),
-        btCollage));
+        btCollage,
+        h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o) ouvrirRotation(o, p); } },
+          h('span', { html: icone('rotation', 18) }), 'Rotation 360° (vidéo, GIF)')));
 
     const secFond = h('section', { class: 'section-studio' }, h('h3', {}, 'Fond et ombre'), pastilles, cOmbre, cMarge);
     const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);

@@ -309,3 +309,7 @@ select.champ { appearance: auto; }
 .puces.enroule { flex-wrap: wrap; overflow: visible; }
 .choix-loupe .apercu-img { cursor: crosshair; outline: 3px dashed var(--accent); outline-offset: -3px; }
 details.section-studio > summary { font-family: inherit; }
+.rotation-scene { display: grid; place-items: center; }
+.rotation-vue { width: min(100%, 520px); aspect-ratio: 1; border-radius: 14px; touch-action: none; cursor: grab; background: var(--surface-2); }
+.rotation-commandes { align-items: center; }
+.rotation-commandes .curseur { flex: 1; }
