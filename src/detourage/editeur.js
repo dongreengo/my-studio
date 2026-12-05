@@ -11,7 +11,7 @@
 import { h } from '../noyau/utils.js';
 import * as depot from '../noyau/depot.js';
 import * as historique from '../noyau/historique.js';
-import { oublierMasque, reglagesDe } from '../photos/rendu.js';
+import { oublierMasque, reglagesDe, transformer } from '../photos/rendu.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 import { detourer } from './moteur.js';
@@ -20,7 +20,7 @@ const TAILLE_TRAVAIL = 2048;   // plus grand côté du masque modifié
 const MAX_ETAPES = 20;
 
 /* Enregistre un nouveau masque (annulable) et force le nouveau rendu de la photo. */
-export async function enregistrerMasque(objetId, photoId, nouveau, libelle = 'Détourage à la main') {
+export async function enregistrerMasque(objetId, photoId, nouveau, libelle = 'Détourage à la main', enPlus = {}) {
   const ancien = (await depot.lirePhoto(photoId))?.masque || null;
   const reglagesAvant = depot.obtenirObjet(objetId)?.reglagesPhotos || {};
   const poser = async (masque, reglages) => {
@@ -28,7 +28,7 @@ export async function enregistrerMasque(objetId, photoId, nouveau, libelle = 'D�
     oublierMasque(photoId);
     await depot.majObjet(objetId, { reglagesPhotos: reglages });
   };
-  const apres = { ...reglagesAvant, [photoId]: { ...(reglagesAvant[photoId] || {}), detoure: true, masqueV: Date.now() } };
+  const apres = { ...reglagesAvant, [photoId]: { ...(reglagesAvant[photoId] || {}), ...enPlus, detoure: true, masqueV: Date.now() } };
   await historique.executer({
     libelle,
     faire: () => poser(nouveau, apres),
@@ -118,6 +118,10 @@ export async function ouvrirEditeur(objetId, photoId) {
   const compo = toile();
   const cc = compo.getContext('2d');
   const fourmis = toile();
+  // Photo recadrée ou tournée : on montre la zone visible (le détourage, lui, couvre toute la photo)
+  const rPhoto = reglagesDe(depot.obtenirObjet(objetId), photoId);
+  const tournee = !!(rPhoto.rot90 || rPhoto.redresser || rPhoto.miroirH || rPhoto.miroirV);
+  const zoneVisible = rPhoto.recadre && !tournee ? rPhoto.recadre : null;
   const fc = fourmis.getContext('2d');
 
   /* ----- Interface ----- */
@@ -211,7 +215,8 @@ export async function ouvrirEditeur(objetId, photoId) {
     caseEgaux.hidden = !['rect', 'ellipse'].includes(outil);
     actionsSel.classList.toggle('inactif', !selActive);
     actionsSel.querySelectorAll('button').forEach((b) => { b.disabled = !selActive; });
-    aide.textContent = OUTILS.find((o) => o[0] === outil)[3]
+    aide.textContent = (rPhoto.recadre ? 'Photo recadrée (cadre blanc) : si tu gardes des choses en dehors, le recadrage sera retiré. ' : '')
+      + OUTILS.find((o) => o[0] === outil)[3]
       + (estSel ? ' Maj = ajouter, Alt = soustraire.' : '')
       + (selActive ? ' Puis choisis quoi faire de la sélection.' : '');
     btAnnuler.disabled = !pileAnnuler.length;
@@ -289,6 +294,15 @@ export async function ouvrirEditeur(objetId, photoId) {
         cc.globalCompositeOperation = 'copy'; cc.drawImage(masque, 0, 0);
         cc.globalCompositeOperation = 'source-in'; cc.drawImage(photo, 0, 0);
         vc.drawImage(compo, 0, 0);
+      }
+      if (zoneVisible) {
+        const { x, y, l, h: hh } = zoneVisible, s = echelleEcran();
+        vc.save();
+        vc.fillStyle = 'rgba(0,0,0,.35)';
+        vc.beginPath(); vc.rect(0, 0, L, H); vc.rect(x * L, y * H, l * L, hh * H); vc.fill('evenodd');
+        vc.strokeStyle = '#fff'; vc.lineWidth = 2 / s; vc.setLineDash([10 / s, 6 / s]);
+        vc.strokeRect(x * L, y * H, l * L, hh * H);
+        vc.restore();
       }
       if (selActive) dessinerFourmis();
       if (trace?.length > 1) {
@@ -642,10 +656,24 @@ export async function ouvrirEditeur(objetId, photoId) {
       const fc2 = final.getContext('2d');
       fc2.filter = 'blur(0.6px)'; fc2.drawImage(masque, 0, 0); fc2.filter = 'none';
       const blob = await final.convertToBlob({ type: 'image/png' });
-      await enregistrerMasque(objetId, photoId, blob);
-      toast('Détourage enregistré', { libelle: 'Annuler', fn: () => historique.annuler() });
+      const enPlus = {};
+      if (rPhoto.recadre && depasse(final)) enPlus.recadre = null;
+      await enregistrerMasque(objetId, photoId, blob, 'Détourage à la main', enPlus);
+      toast(enPlus.recadre === null ? 'Détourage enregistré. Recadrage retiré pour tout montrer.' : 'Détourage enregistré', { libelle: 'Annuler', fn: () => historique.annuler() });
     }
     fermerVraiment();
+  }
+  /* Ce qui est gardé dépasse-t-il de la zone recadrée ? (calculé après rotation éventuelle) */
+  function depasse(m) {
+    const t = transformer(m, rPhoto, { avecRecadre: false, largeur: L, hauteur: H });
+    const l = t.width, hh = t.height;
+    const d = t.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, l, hh).data;
+    const { x, y, l: cl, h: ch } = rPhoto.recadre;
+    const x0 = Math.floor(x * l) - 2, x1 = Math.ceil((x + cl) * l) + 2, y0 = Math.floor(y * hh) - 2, y1 = Math.ceil((y + ch) * hh) + 2;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < l; i++) {
+      if ((i < x0 || i > x1 || j < y0 || j > y1) && d[(j * l + i) * 4 + 3] > 64) return true;
+    }
+    return false;
   }
   function fermerVraiment() {
     removeEventListener('keydown', clavier, true);
