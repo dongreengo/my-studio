@@ -650,7 +650,7 @@ export async function ouvrirEditeur(objetId, photoId) {
   async function fermer(valider) {
     if (!valider && modifie && !confirm('Abandonner les modifications du détourage ?')) return;
     if (valider) {
-      if (!modifie && avaitMasque) { fermerVraiment(); return; }
+      if (!modifie && avaitMasque && !(rPhoto.recadre && depasse(masque))) { fermerVraiment(); return; }
       // bord très légèrement adouci pour un rendu propre
       const final = toile();
       const fc2 = final.getContext('2d');
