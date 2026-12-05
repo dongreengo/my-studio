@@ -1,6 +1,6 @@
 /* Détourage à la main, en plein écran :
    - Pinceau « Garder » / « Enlever » pour corriger le détourage automatique,
-   - Lasso : entourer une zone à garder ou à enlever,
+   - Lasso, rectangle, carré, ellipse, rond : délimiter une zone à garder ou à enlever,
    - Baguette magique : touche une zone de couleur proche (un fond uni) pour l'enlever ou la garder.
    Deux doigts (ou la molette) pour zoomer et se déplacer. Annuler / rétablir propres à l'éditeur.
    « Valider » enregistre le nouveau masque ; l'opération entière s'annule ensuite avec Ctrl+Z. */
@@ -10,6 +10,7 @@ import * as historique from '../noyau/historique.js';
 import { oublierMasque, reglagesDe } from '../photos/rendu.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
+import { detourer } from './moteur.js';
 
 const TAILLE_TRAVAIL = 2048;   // plus grand côté du masque modifié
 const MAX_ETAPES = 20;
@@ -106,7 +107,19 @@ export async function ouvrirEditeur(objetId, photoId) {
   const seg = (nom, choix, surChoix) => h('div', { class: 'segments compacts', role: 'radiogroup', 'aria-label': nom },
     ...choix.map(([k2, lib, ico]) => h('button', { type: 'button', role: 'radio', 'data-v': k2, onclick: () => { surChoix(k2); majBarre(); } },
       ico ? h('span', { html: icone(ico, 16) }) : null, lib)));
-  const segOutil = seg('Outil', [['pinceau', 'Pinceau', 'pinceau'], ['lasso', 'Lasso', 'lasso'], ['baguette', 'Baguette', 'baguette']], (v) => { outil = v; });
+  const segOutil = seg('Outil', [['pinceau', 'Pinceau', 'pinceau'], ['lasso', 'Lasso', 'lasso'], ['rect', 'Rectangle', 'rect'], ['carre', 'Carré', 'carre'],
+    ['ellipse', 'Ellipse', 'ellipse'], ['rond', 'Rond', 'rond'], ['baguette', 'Baguette', 'baguette']], (v) => { outil = v; });
+  const FORMES = ['lasso', 'rect', 'carre', 'ellipse', 'rond'];
+  /* Contour d'une forme tracée de « debut » à « fin » (carré et rond : côtés égaux). */
+  function polygone(outilF, [x0, y0], [x1, y1]) {
+    let l = x1 - x0, hh = y1 - y0;
+    if (outilF === 'carre' || outilF === 'rond') { const c = Math.max(Math.abs(l), Math.abs(hh)); l = Math.sign(l || 1) * c; hh = Math.sign(hh || 1) * c; }
+    if (outilF === 'rect' || outilF === 'carre') return [[x0, y0], [x0 + l, y0], [x0 + l, y0 + hh], [x0, y0 + hh]];
+    const cx = x0 + l / 2, cy = y0 + hh / 2, pts = [];
+    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2; pts.push([cx + Math.cos(a) * l / 2, cy + Math.sin(a) * hh / 2]); }
+    return pts;
+  }
+  let debutForme = null;
   const segMode = seg('Action', [['garder', 'Garder', 'plus'], ['enlever', 'Enlever', 'gomme']], (v) => { mode = v; });
   const valeur = h('output', {});
   const reglette = h('input', { type: 'range', 'aria-label': 'Taille', oninput: (e) => {
@@ -129,6 +142,7 @@ export async function ouvrirEditeur(objetId, photoId) {
       h('div', { class: 'rangee' },
         h('button', { class: 'btn petit', type: 'button', onclick: () => { etape(); mc.globalCompositeOperation = 'source-over'; mc.fillStyle = '#fff'; mc.fillRect(0, 0, L, H); dessiner(); } }, 'Tout garder'),
         h('button', { class: 'btn petit', type: 'button', onclick: () => { etape(); mc.clearRect(0, 0, L, H); dessiner(); } }, 'Tout enlever'),
+        h('button', { class: 'btn petit', type: 'button', onclick: (e) => auto(e.currentTarget) }, h('span', { html: icone('baguette', 16) }), 'Détourage auto'),
         h('button', { class: 'btn petit', type: 'button', onclick: () => cadrer() }, 'Voir tout')),
       aide));
 
@@ -136,7 +150,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     segOutil.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === outil)));
     segMode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === mode)));
     const baguette = outil === 'baguette';
-    dialogue.querySelector('.editeur-reglette').hidden = outil === 'lasso';
+    dialogue.querySelector('.editeur-reglette').hidden = FORMES.includes(outil);
     dialogue.querySelector('.lib-reglette').textContent = baguette ? 'Tolérance' : 'Taille du pinceau';
     Object.assign(reglette, baguette ? { min: 1, max: 80, step: 1 } : { min: 4, max: 160, step: 1 });
     reglette.value = baguette ? tolerance : taille;
@@ -144,6 +158,10 @@ export async function ouvrirEditeur(objetId, photoId) {
     aide.textContent = {
       pinceau: `Peins sur ce que tu veux ${mode === 'garder' ? 'garder' : 'enlever'}.`,
       lasso: `Entoure la zone à ${mode === 'garder' ? 'garder' : 'enlever'}, puis lâche.`,
+      rect: `Trace un rectangle sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
+      carre: `Trace un carré sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
+      ellipse: `Trace une ellipse sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
+      rond: `Trace un rond sur la zone à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
       baguette: `Touche une zone de couleur unie à ${mode === 'garder' ? 'garder' : 'enlever'}.`,
     }[outil] + ' Deux doigts ou la molette pour zoomer.';
     btAnnuler.disabled = !pileAnnuler.length;
@@ -161,8 +179,9 @@ export async function ouvrirEditeur(objetId, photoId) {
       rafPrevu = false;
       vc.globalAlpha = 1;
       vc.fillStyle = damier; vc.fillRect(0, 0, L, H);
-      vc.globalAlpha = 0.28; vc.drawImage(photo, 0, 0);
-      vc.globalAlpha = 1;
+      // Zones enlevées : photo pâle teintée de rouge (comme le « masque rapide » de Photoshop)
+      vc.globalAlpha = 0.45; vc.drawImage(photo, 0, 0);
+      vc.globalAlpha = 1; vc.fillStyle = 'rgba(220,38,38,.28)'; vc.fillRect(0, 0, L, H);
       cc.globalCompositeOperation = 'copy'; cc.drawImage(masque, 0, 0);
       cc.globalCompositeOperation = 'source-in'; cc.drawImage(photo, 0, 0);
       vc.drawImage(compo, 0, 0);
@@ -241,7 +260,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     pointeurs.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointeurs.size === 2) {
       // Deux doigts : on abandonne le geste en cours et on passe en zoom / déplacement
-      if (trait || lassoPoints) { if (trait) annulerEtape(), pileRetablir.pop(); trait = null; lassoPoints = null; dessiner(); majBarre(); }
+      if (trait || lassoPoints) { if (trait) annulerEtape(), pileRetablir.pop(); trait = null; lassoPoints = null; debutForme = null; dessiner(); majBarre(); }
       const [a, b] = [...pointeurs.values()];
       pincement = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 };
       return;
@@ -250,6 +269,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     const p = versImage(e);
     if (outil === 'pinceau') { etape(); trait = { dernier: p }; pinceau(p, p); dessiner(); }
     else if (outil === 'lasso') { lassoPoints = [p]; }
+    else if (FORMES.includes(outil)) { debutForme = p; lassoPoints = polygone(outil, p, p); }
     else if (outil === 'baguette') baguette(p);
   });
   scene.addEventListener('pointermove', (e) => {
@@ -267,6 +287,7 @@ export async function ouvrirEditeur(objetId, photoId) {
     }
     const p = versImage(e);
     if (trait) { pinceau(trait.dernier, p); trait.dernier = p; dessiner(); }
+    else if (lassoPoints && debutForme) { lassoPoints = polygone(outil, debutForme, p); dessiner(); }
     else if (lassoPoints) { lassoPoints.push(p); dessiner(); }
   });
   const fin = (e) => {
@@ -281,7 +302,7 @@ export async function ouvrirEditeur(objetId, photoId) {
         mc.beginPath(); lassoPoints.forEach(([x, y], i) => (i ? mc.lineTo(x, y) : mc.moveTo(x, y))); mc.closePath(); mc.fill();
         mc.globalCompositeOperation = 'source-over';
       }
-      lassoPoints = null;
+      lassoPoints = null; debutForme = null;
       dessiner();
     }
   };
@@ -307,6 +328,18 @@ export async function ouvrirEditeur(objetId, photoId) {
     mc.filter = 'none';
     mc.globalCompositeOperation = 'source-over';
     dessiner();
+  }
+
+  /* Recalcule le détourage automatique (repart de zéro, annulable dans l'éditeur). */
+  async function auto(bt) {
+    bt.disabled = true; const lib = bt.lastChild.textContent; bt.lastChild.textContent = 'Calcul…';
+    try {
+      const m = await createImageBitmap(await detourer(enreg.image));
+      etape();
+      mc.globalCompositeOperation = 'copy'; mc.drawImage(m, 0, 0, L, H); mc.globalCompositeOperation = 'source-over';
+      m.close(); dessiner();
+    } catch (e) { console.error(e); toast(`Détourage impossible : ${e.message}`); }
+    bt.disabled = false; bt.lastChild.textContent = lib;
   }
 
   /* ----- Clavier : annuler / rétablir de l'éditeur, pas de l'appli ----- */

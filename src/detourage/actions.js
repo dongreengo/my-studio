@@ -59,3 +59,19 @@ export async function detourerToutes(objetId, surAvance) {
   });
   return n;
 }
+
+/* Refait le détourage automatique à partir de zéro (remplace un masque retouché à la main ; annulable). */
+export async function refaireAuto(objetId, photoId) {
+  const p = await depot.lirePhoto(photoId);
+  if (!p) return;
+  enCours.add(photoId);
+  emettre('detourage:etat', { photoId, enCours: true, texte: 'Nouveau détourage…', avance: 0 });
+  try {
+    const masque = await detourer(p.image, { surEtape: (texte, avance) => emettre('detourage:etat', { photoId, enCours: true, texte, avance }) });
+    const { enregistrerMasque } = await import('./editeur.js');
+    await enregistrerMasque(objetId, photoId, masque, 'Refaire le détourage auto');
+  } finally {
+    enCours.delete(photoId);
+    emettre('detourage:etat', { photoId, enCours: false });
+  }
+}

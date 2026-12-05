@@ -14,6 +14,7 @@ import { BADGES, COULEURS_BADGE, collage } from '../photos/habillage.js';
 import { rendre } from '../photos/rendu.js';
 import { emettre } from '../noyau/bus.js';
 import { ouvrirRotation } from '../rotation/rotation.js';
+import { ouvrirRecadrage } from '../photos/recadrage.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
@@ -50,6 +51,11 @@ export const panneauStudio = {
     /* ----- Retouche manuelle du détourage, copier l'objet ----- */
     const btMain = h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirEditeur(o, p); } },
       h('span', { html: icone('pinceau', 18) }), 'Corriger à la main (pinceau, lasso…)');
+    const btRefaire = h('button', { class: 'btn large', type: 'button', onclick: async () => {
+      const { o, p } = ids(); if (!o || !p) return;
+      try { await detourage.refaireAuto(o, p); toast('Détourage automatique refait', { libelle: 'Annuler', fn: () => import('../noyau/historique.js').then((m) => m.annuler()) }); }
+      catch (e) { console.error(e); toast(`Détourage impossible : ${e.message}`); }
+    } }, h('span', { html: icone('baguette', 18) }), 'Refaire le détourage auto');
     const pngObjet = async () => { const { o, p } = ids(); return pngTransparent(depot.obtenirObjet(o), p); };
     const btCopier = h('button', { class: 'btn', type: 'button', onclick: async () => {
       try {
@@ -93,6 +99,10 @@ export const panneauStudio = {
       curseur('saturation', 'Saturation', -100, 100, 1, signe),
       curseur('temperature', 'Température', -100, 100, 1, signe),
       curseur('nettete', 'Netteté', 0, 100, 1, (v) => v),
+      curseur('ombres', 'Ombres', -100, 100, 1, signe),
+      curseur('hautesLumieres', 'Hautes lumières', -100, 100, 1, signe),
+      curseur('vibrance', 'Vibrance', -100, 100, 1, signe),
+      curseur('vignette', 'Vignette', -100, 100, 1, signe),
     ];
 
     const cadres = h('div', { class: 'segments compacts', role: 'radiogroup', 'aria-label': 'Format' },
@@ -149,10 +159,13 @@ export const panneauStudio = {
     const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);
     const vide = h('p', { class: 'vide-msg' }, 'Ajoute une photo pour la retoucher.');
     const contenu = h('div', { class: 'studio' },
-      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btRemettre, ligneObjet, btToutes),
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btMain, btRefaire, btRemettre, ligneObjet, btToutes),
       secFond,
       secValeur,
-      h('section', { class: 'section-studio' }, h('h3', {}, 'Format'), cadres, secRecadrage),
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Format'),
+        h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirRecadrage(o, p); } },
+          h('span', { html: icone('recadrer', 18) }), 'Recadrer, tourner, redresser…'),
+        cadres, secRecadrage),
       h('section', { class: 'section-studio' },
         h('div', { class: 'titre-section' }, h('h3', {}, 'Retouches'),
           h('button', { class: 'btn petit', type: 'button', onclick: async () => {
@@ -162,7 +175,7 @@ export const panneauStudio = {
           } }, h('span', { html: icone('baguette', 16) }), 'Auto')),
         ...retouches,
         h('button', { class: 'btn petit', type: 'button', onclick: () => regler(
-          Object.fromEntries(['lum', 'contraste', 'saturation', 'temperature', 'nettete'].map((k) => [k, 0])), 'Annuler les retouches') }, 'Remettre à zéro')),
+          Object.fromEntries(['lum', 'contraste', 'saturation', 'temperature', 'nettete', 'ombres', 'hautesLumieres', 'vibrance', 'vignette'].map((k) => [k, 0])), 'Annuler les retouches') }, 'Remettre à zéro')),
       h('button', { class: 'btn large', type: 'button', onclick: async () => {
         const { o, p } = ids(); if (!o || !p) return;
         const obj = depot.obtenirObjet(o);
@@ -187,6 +200,7 @@ export const panneauStudio = {
       btDetourer.hidden = r.detoure; btDetourer.disabled = calcul;
       btRemettre.hidden = !r.detoure;
       ligneObjet.hidden = !r.detoure;
+      btRefaire.hidden = !r.detoure; btRefaire.disabled = calcul;
       btMain.disabled = calcul;
       btToutes.hidden = o.photos.length < 2;
       secFond.hidden = !r.detoure;

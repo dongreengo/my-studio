@@ -12,6 +12,10 @@ export const REGLAGES_DEFAUT = Object.freeze({
   cadre: 'original',                    // 'original', '1:1', '4:3', '3:4', '4:5', '9:16', '16:9'
   zoom: 1, decalX: 0, decalY: 0,        // recadrage d'une photo non détourée
   lum: 0, contraste: 0, saturation: 0, temperature: 0, nettete: 0, // -100..100 (netteté 0..100)
+  ombres: 0, hautesLumieres: 0, vibrance: 0, vignette: 0,          // -100..100
+  // Recadrage libre (outil « Recadrer ») : rotation par quarts de tour, redressement fin, miroirs,
+  // puis zone gardée { x, y, l, h } (entre 0 et 1) dans l'image tournée
+  rot90: 0, redresser: 0, miroirH: false, miroirV: false, recadre: null,
   // Mise en valeur (voir habillage.js)
   badge: '', badgePos: 'hg', badgeCouleur: '#D9481C',
   dimL: '', dimH: '',                   // cotes affichées, ex. « 40 cm »
@@ -60,11 +64,28 @@ function filtreCss(r) {
 
 /* Température (chaud/froid) et netteté : calcul pixel par pixel. */
 function retouchesPixels(canvas, r) {
-  if (!r.temperature && !r.nettete) return;
+  if (r.vignette) vignetter(canvas, r.vignette);
+  if (!r.temperature && !r.nettete && !r.ombres && !r.hautesLumieres && !r.vibrance) return;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const { width: l, height: h } = canvas;
   const img = ctx.getImageData(0, 0, l, h);
   const d = img.data;
+  if (r.ombres || r.hautesLumieres || r.vibrance) {
+    const so = (r.ombres || 0) * 0.6, sh = (r.hautesLumieres || 0) * 0.6, v = (r.vibrance || 0) / 100;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+      // ombres : éclaircit (ou fonce) surtout les zones sombres ; hautes lumières : surtout les zones claires
+      const delta = so * (1 - lum) ** 2 + sh * lum ** 2;
+      if (delta) { d[i] += delta; d[i + 1] += delta; d[i + 2] += delta; }
+      if (v) {
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        const k = 1 + v * (1 - (mx - mn) / 255);          // les couleurs ternes gagnent plus
+        const m = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        d[i] = m + (d[i] - m) * k; d[i + 1] = m + (d[i + 1] - m) * k; d[i + 2] = m + (d[i + 2] - m) * k;
+      }
+    }
+  }
   if (r.temperature) {
     const t = r.temperature * 0.35;
     for (let i = 0; i < d.length; i += 4) { d[i] += t; d[i + 2] -= t; d[i + 1] += t * 0.1; }
@@ -89,6 +110,49 @@ function retouchesPixels(canvas, r) {
   ctx.putImageData(img, 0, 0);
 }
 
+/* Vignette : bords assombris (valeur positive) ou éclaircis (négative). */
+function vignetter(canvas, v) {
+  const ctx = canvas.getContext('2d');
+  const { width: l, height: h } = canvas;
+  const g = ctx.createRadialGradient(l / 2, h / 2, Math.min(l, h) * 0.3, l / 2, h / 2, Math.hypot(l, h) / 2);
+  const c = v > 0 ? '0,0,0' : '255,255,255';
+  g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(1, `rgba(${c},${Math.abs(v) / 100 * 0.7})`);
+  ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = g; ctx.fillRect(0, 0, l, h); ctx.restore();
+}
+
+/* ---------- Recadrage libre : rotation, redressement, miroirs, zone gardée ---------- */
+export const aTransformation = (r) => !!(r.rot90 || r.redresser || r.miroirH || r.miroirV || r.recadre);
+
+/* Applique la même transformation à la photo et à son masque (le masque est étiré à la taille de la photo). */
+export function transformer(source, r, { avecRecadre = true, largeur = source.width, hauteur = source.height } = {}) {
+  const quart = ((r.rot90 || 0) % 4 + 4) % 4;
+  const W = quart % 2 ? hauteur : largeur, H = quart % 2 ? largeur : hauteur;
+  const t = ((r.redresser || 0) * Math.PI) / 180;
+  // agrandissement pour que l'image redressée remplisse le cadre (pas de coins vides)
+  const c = Math.abs(Math.cos(t)), si = Math.abs(Math.sin(t));
+  const k = Math.max((W * c + H * si) / W, (W * si + H * c) / H);
+  const tourne = nouveauCanvas(W, H);
+  const ctx = tourne.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(t);
+  ctx.scale(k * (r.miroirH ? -1 : 1), k * (r.miroirV ? -1 : 1));
+  ctx.rotate((quart * Math.PI) / 2);
+  ctx.drawImage(source, -largeur / 2, -hauteur / 2, largeur, hauteur);
+  if (!avecRecadre || !r.recadre) return tourne;
+  const { x, y, l, h } = r.recadre;
+  const out = nouveauCanvas(l * W, h * H);
+  out.getContext('2d').drawImage(tourne, x * W, y * H, l * W, h * H, 0, 0, out.width, out.height);
+  return out;
+}
+
+/* Photo tournée (sans la zone gardée) : pour l'outil « Recadrer ». */
+export async function apercuTransforme(photoId, r, tailleMax = 1600) {
+  const source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
+  const k = Math.min(1, tailleMax / Math.max(source.width, source.height));
+  return transformer(source, r, { avecRecadre: false, largeur: Math.round(source.width * k), hauteur: Math.round(source.height * k) });
+}
+
 /* Boîte englobante de l'objet dans le masque (pixels assez opaques). */
 function boiteMasque(canvasMasque) {
   const { width: l, height: h } = canvasMasque;
@@ -107,9 +171,15 @@ function boiteMasque(canvasMasque) {
 /* Renvoie un OffscreenCanvas avec la photo finale. tailleMax = plus grand côté voulu. */
 export async function rendre(photoId, reglages, { tailleMax = 1600 } = {}) {
   const r = { ...REGLAGES_DEFAUT, ...reglages };
-  const source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
+  let source = await bitmap(`${photoId}:image`, async () => (await depot.lirePhoto(photoId))?.image);
   if (!source) throw new Error('Photo introuvable');
-  const masque = r.detoure ? await bitmap(`${photoId}:masque`, async () => (await depot.lirePhoto(photoId))?.masque) : null;
+  let masque = r.detoure ? await bitmap(`${photoId}:masque`, async () => (await depot.lirePhoto(photoId))?.masque) : null;
+  if (aTransformation(r)) {
+    const kT = Math.min(1, (tailleMax * 1.6) / Math.max(source.width, source.height));   // pas besoin de plus
+    const dims = { largeur: Math.round(source.width * kT), hauteur: Math.round(source.height * kT) };
+    if (masque) masque = transformer(masque, r, dims);
+    source = transformer(source, r, dims);
+  }
   const canvas = masque ? rendreDetouree(source, masque, r, tailleMax) : rendreSimple(source, r, tailleMax);
   return habiller(canvas, r, canvas.boite);
 }
@@ -195,7 +265,7 @@ function rendreDetouree(source, masque, r, tailleMax) {
 
 /* Mesure la photo et propose lumière / contraste / saturation pour un rendu « propre ». */
 export async function reglagesAuto(photoId, reglages) {
-  const r = { ...REGLAGES_DEFAUT, ...reglages, lum: 0, contraste: 0, saturation: 0, temperature: 0, nettete: 0 };
+  const r = { ...REGLAGES_DEFAUT, ...reglages, lum: 0, contraste: 0, saturation: 0, temperature: 0, nettete: 0, ombres: 0, hautesLumieres: 0, vibrance: 0, vignette: 0 };
   const canvas = await rendre(photoId, { ...r, detoure: false, cadre: 'original' }, { tailleMax: 256 });
   const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data;
   const lums = []; let sr = 0, sb = 0, n = 0;

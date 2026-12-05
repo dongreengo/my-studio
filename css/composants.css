@@ -313,3 +313,21 @@ details.section-studio > summary { font-family: inherit; }
 .rotation-vue { width: min(100%, 520px); aspect-ratio: 1; border-radius: 14px; touch-action: none; cursor: grab; background: var(--surface-2); }
 .rotation-commandes { align-items: center; }
 .rotation-commandes .curseur { flex: 1; }
+
+/* ---------- Recadrer ---------- */
+.recadrage-scene { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #1b1b1f; touch-action: none; }
+.recadrage-support { position: relative; }
+.recadrage-vue { width: 100%; height: 100%; display: block; }
+.recadrage-cadre { position: absolute; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); outline: 2px solid #fff; cursor: move; touch-action: none; }
+.recadrage-cadre .tiers { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.45) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.45) 66.66%, transparent calc(66.66% + .5px)),
+    linear-gradient(180deg, transparent calc(33.33% - .5px), rgba(255,255,255,.45) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.45) 66.66%, transparent calc(66.66% + .5px)); }
+.poignee-r { position: absolute; width: 22px; height: 22px; margin: -11px; background: #fff; border-radius: 50%; border: 2px solid var(--accent); z-index: 1; }
+.poignee-r.p-nw { left: 0; top: 0; cursor: nwse-resize; } .poignee-r.p-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.poignee-r.p-se { left: 100%; top: 100%; cursor: nwse-resize; } .poignee-r.p-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.poignee-r.p-n { left: 50%; top: 0; cursor: ns-resize; } .poignee-r.p-s { left: 50%; top: 100%; cursor: ns-resize; }
+.poignee-r.p-e { left: 100%; top: 50%; cursor: ew-resize; } .poignee-r.p-w { left: 0; top: 50%; cursor: ew-resize; }
+.recadrage-cadre.contraint .p-n, .recadrage-cadre.contraint .p-s, .recadrage-cadre.contraint .p-e, .recadrage-cadre.contraint .p-w { display: none; }
+.segments.compacts { flex-wrap: wrap; }
+.segments.compacts button { padding: 4px 8px; font-size: .8rem; }
