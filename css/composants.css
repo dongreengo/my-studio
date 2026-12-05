@@ -331,3 +331,13 @@ details.section-studio > summary { font-family: inherit; }
 .recadrage-cadre.contraint .p-n, .recadrage-cadre.contraint .p-s, .recadrage-cadre.contraint .p-e, .recadrage-cadre.contraint .p-w { display: none; }
 .segments.compacts { flex-wrap: wrap; }
 .segments.compacts button { padding: 4px 8px; font-size: .8rem; }
+
+/* ---------- Loupes sur les défauts ---------- */
+.loupes-scene { position: relative; }
+.loupes-vue { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); display: block; touch-action: none; cursor: crosshair; box-shadow: 0 2px 16px rgba(0,0,0,.3); }
+.loupes-pied { flex-direction: column; align-items: stretch; gap: 10px; max-height: 45dvh; overflow-y: auto; }
+.loupes-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.loupes-outils .champ { flex: 1 1 220px; }
+.loupes-outils[hidden] { display: none; }
+.loupes-puces:empty { display: none; }
+.editeur-aide { margin: 0; color: var(--muted); font-size: .85rem; }

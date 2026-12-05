@@ -14,7 +14,7 @@ import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
 const TAILLE = 720;
-const SANS_HABILLAGE = { badge: '', filigrane: '', loupe: null, dimL: '', dimH: '' };
+const SANS_HABILLAGE = { badge: '', filigrane: '', loupe: null, loupes: [], dimL: '', dimH: '' };
 
 /* Formats vidéo possibles, du préféré au moins bon (MP4 n'existe que sur les navigateurs récents). */
 export function formatVideo() {

@@ -15,6 +15,8 @@ import { rendre } from '../photos/rendu.js';
 import { emettre } from '../noyau/bus.js';
 import { ouvrirRotation } from '../rotation/rotation.js';
 import { ouvrirRecadrage } from '../photos/recadrage.js';
+import { ouvrirLoupes } from '../photos/loupes.js';
+import { loupesDe } from '../photos/habillage.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 
@@ -122,14 +124,9 @@ export const panneauStudio = {
         onclick: () => regler({ badgeCouleur: c }, 'Couleur du badge') })));
     const champDim = (cle, lib, ph) => h('label', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, lib),
       h('input', { class: 'champ', type: 'text', placeholder: ph, 'data-dim': cle, oninput: (e) => regler({ [cle]: e.target.value }, lib, cle) }));
-    const btLoupe = h('button', { class: 'btn', type: 'button', onclick: () => {
-      emettre('loupe:choisir', true);
-      toast('Touche le défaut sur la grande photo');
-    } }, h('span', { html: icone('recherche', 18) }), 'Loupe sur un défaut');
-    const btSansLoupe = h('button', { class: 'btn', type: 'button', onclick: () => regler({ loupe: null }, 'Retirer la loupe') }, 'Retirer la loupe');
-    const cLoupe = h('label', { class: 'curseur' }, h('span', { class: 'etiquette' }, 'Grossissement', h('output')),
-      h('input', { type: 'range', min: 1.5, max: 5, step: 0.1, 'aria-label': 'Grossissement',
-        oninput: (e) => { const r = reglagesDe(depot.obtenirObjet(ids().o), ids().p); if (r.loupe) regler({ loupe: { ...r.loupe, z: Number(e.target.value) } }, 'Grossissement', 'loupez'); } }));
+    const btLoupe = h('button', { class: 'btn', type: 'button', onclick: () => { const { o, p } = ids(); if (o && p) ouvrirLoupes(o, p); } },
+      h('span', { html: icone('recherche', 18) }), h('span', { class: 'libelle-loupes' }, 'Loupes sur les défauts'));
+    const btSansLoupe = h('button', { class: 'btn', type: 'button', onclick: () => regler({ loupes: [], loupe: null }, 'Retirer les loupes') }, 'Retirer');
     const champFiligrane = h('input', { class: 'champ', type: 'text', placeholder: 'Ex. : @mon-vinted', 'aria-label': 'Filigrane', maxlength: 40,
       oninput: (e) => regler({ filigrane: e.target.value }, 'Filigrane', 'filigrane') });
     const btCollage = h('button', { class: 'btn large', type: 'button', onclick: async () => {
@@ -138,7 +135,7 @@ export const panneauStudio = {
       btCollage.disabled = true;
       try {
         const images = [];
-        for (const pid of obj.photos.slice(0, 4)) images.push(await rendre(pid, { ...reglagesDe(obj, pid), badge: '', filigrane: '', loupe: null, dimL: '', dimH: '' }, { tailleMax: 1200 }));
+        for (const pid of obj.photos.slice(0, 4)) images.push(await rendre(pid, { ...reglagesDe(obj, pid), badge: '', filigrane: '', loupe: null, loupes: [], dimL: '', dimH: '' }, { tailleMax: 1200 }));
         const blob = await collage(images).convertToBlob({ type: 'image/jpeg', quality: 0.9 });
         const r = await photos.ajouterFichiers(o, [new File([blob], 'collage.jpg', { type: 'image/jpeg' })]);
         toast(r.ajoutees ? `Collage de ${images.length} photos ajouté à la fin` : 'Collage impossible (30 photos maximum).');
@@ -149,7 +146,7 @@ export const panneauStudio = {
       h('div', { class: 'formulaire' },
         h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Badge'), pucesBadge, champBadge, h('div', { class: 'rangee' }, posBadge, couleursBadge)),
         h('div', { class: 'grille-prix' }, champDim('dimL', 'Largeur', '40 cm'), champDim('dimH', 'Hauteur', '30 cm')),
-        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Défaut'), h('div', { class: 'rangee' }, btLoupe, btSansLoupe), cLoupe),
+        h('div', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Défaut'), h('div', { class: 'rangee' }, btLoupe, btSansLoupe)),
         h('label', { class: 'bloc-champ' }, h('span', { class: 'etiquette' }, 'Filigrane (bas à droite)'), champFiligrane),
         btCollage,
         h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); if (o) ouvrirRotation(o, p); } },
@@ -215,8 +212,9 @@ export const panneauStudio = {
       pucesBadge.querySelectorAll('[data-badge]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.badge === r.badge)));
       posBadge.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pos === r.badgePos)));
       couleursBadge.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.badgecouleur === r.badgeCouleur)));
-      btSansLoupe.hidden = !r.loupe; cLoupe.hidden = !r.loupe;
-      if (r.loupe) { cLoupe.querySelector('input').value = r.loupe.z || 2.5; cLoupe.querySelector('output').textContent = `×${(r.loupe.z || 2.5).toFixed(1).replace('.', ',')}`; }
+      const nbLoupes = loupesDe(r).length;
+      btSansLoupe.hidden = !nbLoupes;
+      btLoupe.querySelector('.libelle-loupes').textContent = nbLoupes ? `Loupes sur les défauts (${nbLoupes})` : 'Loupes sur les défauts';
       btCollage.hidden = o.photos.length < 2;
     }
 

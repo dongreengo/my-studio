@@ -388,7 +388,7 @@ export async function ouvrirEditeur(objetId, photoId) {
 /* Objet détouré en PNG transparent (taille d'origine, retouches comprises, recadré au plus près). */
 export async function pngTransparent(objet, photoId) {
   const { rendre } = await import('../photos/rendu.js');
-  const r = { ...reglagesDe(objet, photoId), detoure: true, fond: 'transparent', ombre: 0, marge: 0, cadre: 'objet', badge: '', dimL: '', dimH: '', loupe: null, filigrane: '' };
+  const r = { ...reglagesDe(objet, photoId), detoure: true, fond: 'transparent', ombre: 0, marge: 0, cadre: 'objet', badge: '', dimL: '', dimH: '', loupe: null, loupes: [], filigrane: '' };
   const c = await rendre(photoId, r, { tailleMax: 2560 });
   return c.convertToBlob({ type: 'image/png' });
 }

@@ -19,7 +19,8 @@ export const REGLAGES_DEFAUT = Object.freeze({
   // Mise en valeur (voir habillage.js)
   badge: '', badgePos: 'hg', badgeCouleur: '#D9481C',
   dimL: '', dimH: '',                   // cotes affichées, ex. « 40 cm »
-  loupe: null,                          // { x, y, z } : loupe sur un défaut (x, y entre 0 et 1)
+  loupe: null,                          // ancienne loupe unique { x, y, z } (reprise dans « loupes »)
+  loupes: [],                           // loupes sur les défauts (voir habillage.js)
   filigrane: '', filigraneOpacite: 0.6,
 });
 
