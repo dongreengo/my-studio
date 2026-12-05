@@ -4,8 +4,7 @@
 .recherche { position: relative; }
 .recherche > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .recherche .champ { padding-left: 38px; }
-.puces { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -2px; padding: 2px; }
-.puces::-webkit-scrollbar { display: none; }
+.puces { display: flex; flex-wrap: wrap; gap: 6px; margin-inline: -2px; padding: 2px; }
 .puce {
   flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface); font-size: .82rem; font-weight: 500; white-space: nowrap;
@@ -31,7 +30,8 @@
 .mode-mobile .carte-objet { grid-template-columns: 52px 1fr auto; padding: 10px 8px; }
 .carte-texte { min-width: 0; display: grid; gap: 2px; }
 .carte-titre { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.carte-meta { display: flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.carte-meta { display: block; font-size: .78rem; color: var(--muted); }
+.carte-meta .pastille { margin-right: 5px; vertical-align: 1px; }
 .carte-prix { font-weight: 600; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .vide-msg { color: var(--muted); font-size: .88rem; padding: 10px 4px; list-style: none; }
 
@@ -89,8 +89,7 @@
 .atelier-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .atelier-tete h1 { min-width: 0; overflow-wrap: anywhere; }
 .statut { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .82rem; font-weight: 600; }
-.parcours { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.parcours::-webkit-scrollbar { display: none; }
+.parcours { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .parcours li { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .82rem; font-weight: 500; }
 .parcours .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: .75rem; font-weight: 700; }
 .parcours li.bientot { color: var(--muted); border-style: dashed; }
@@ -295,7 +294,7 @@ select.champ { appearance: auto; }
 .pdv-tete .btn-ico { color: #fff; }
 .pdv-tete .btn-ico[aria-pressed="false"] { opacity: .45; }
 .pdv-bas { grid-row: 3; display: grid; gap: 10px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, rgba(0,0,0,.7)); }
-.pdv-vues { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pdv-vues { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pdv-vues button { white-space: nowrap; border: 1px solid rgba(255,255,255,.4); background: rgba(0,0,0,.35); color: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; }
 .pdv-vues button.fait { border-color: #22c55e; }
 .pdv-vues button.actif { background: #fff; color: #000; border-color: #fff; }
@@ -371,6 +370,5 @@ details.section-studio > summary { font-family: inherit; }
 .mode-mobile .editeur-barre button small { font-size: .6rem; }
 
 /* Parcours sur plusieurs lignes quand la place manque (PC) */
-@media (min-width: 701px) { .parcours { flex-wrap: wrap; overflow: visible; } }
 /* Numéros d'étapes dans l'en-tête des panneaux (visibles aussi panneau replié) */
 .panneau-etapes { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .72rem; font-weight: 700; line-height: 1.4; }

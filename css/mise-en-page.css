@@ -42,7 +42,17 @@
 
 /* ---------- Panneau ---------- */
 .panneau { background: var(--surface); border: 1px solid var(--line); border-radius: var(--rayon); display: flex; flex-direction: column; min-height: 0; }
-.panneau-tete { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; }
+.panneau-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; }
+/* Panneau étroit : les boutons secondaires passent derrière « ⋯ » (un clic les affiche sur une 2e ligne) */
+.colonne .panneau { container-type: inline-size; }
+.panneau-tete .bt-plus { display: none; }
+@container (max-width: 330px) {
+  .panneau-tete { gap: 2px; }
+  .panneau-tete .bt-plus { display: inline-grid; }
+  .panneau-tete:not(.actions-ouvertes) :is(.bt-flotter, .bt-fenetre, .bt-cote) { display: none; }
+  .panneau-tete.actions-ouvertes :is(.bt-flotter, .bt-fenetre, .bt-cote) { order: 10; }
+  .panneau-tete.actions-ouvertes::after { content: ''; order: 9; flex-basis: 100%; }
+}
 .panneau-tete h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panneau-ico { color: var(--accent); display: grid; }
 .panneau-corps { padding: 4px 12px 14px; display: grid; gap: 12px; align-content: start; }
@@ -104,3 +114,10 @@
 .fenetre-panneau .bt-fenetre { color: var(--accent); }
 .colonne.tout-replie .panneau-tete .panneau-etapes { display: inline-block; padding: 1px 5px; font-size: .66rem; }
 .colonne.tout-replie .panneau-tete { gap: 4px; }
+
+/* Règle générale : rien de caché. Les barres de défilement restent visibles (fines, aux couleurs du thème). */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 35%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+.panneau-corps > * { min-width: 0; }

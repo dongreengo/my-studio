@@ -40,6 +40,7 @@ export function ajouterPanneau(def) {
       h('button', { class: 'btn-ico petit seul-pc bt-flotter', type: 'button', title: 'Détacher (panneau flottant)', 'aria-label': 'Détacher ou ancrer le panneau', html: icone('flotter', 18), onclick: () => basculerFlottant(def.id) }),
       h('button', { class: 'btn-ico petit seul-pc bt-fenetre', type: 'button', title: 'Ouvrir dans une fenêtre (2e écran)', 'aria-label': 'Ouvrir dans une fenêtre séparée', html: icone('fenetre', 18), onclick: () => ouvrirFenetre(def.id) }),
       h('button', { class: 'btn-ico petit seul-pc bt-cote', type: 'button', title: 'Changer de côté', 'aria-label': 'Changer de côté', html: icone('deplacer', 18), onclick: () => changerCote(def.id) }),
+      h('button', { class: 'btn-ico petit seul-pc bt-plus', type: 'button', title: 'Plus d’actions', 'aria-label': 'Plus d’actions', onclick: (e) => e.currentTarget.parentElement.classList.toggle('actions-ouvertes') }, '⋯'),
       h('button', { class: 'btn-ico petit seul-pc bt-replier', type: 'button', title: 'Replier', 'aria-label': 'Replier ou déplier', html: icone('replier', 18), onclick: () => replier(def.id) }),
       h('button', { class: 'btn-ico petit seul-mobile', type: 'button', title: 'Fermer', 'aria-label': 'Fermer', html: icone('fermer', 18), onclick: () => fermerFeuille() }),
     ),
