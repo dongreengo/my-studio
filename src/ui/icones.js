@@ -39,6 +39,8 @@ const P = {
   pause: '<path d="M8 5v14M16 5v14"/>',
   lecture: '<path d="M7 4.5v15l12-7.5z"/>',
   rotation: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>',
+  flotter: '<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+  fenetre: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M14 13h4v4"/><path d="m18 13-5 5"/>',
   euro: '<path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h9M4 14h9"/>',
 };
 

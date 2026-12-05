@@ -1,6 +1,6 @@
 /* Service worker : garde une copie de l'appli sur l'appareil pour qu'elle marche hors ligne.
    À CHAQUE MISE À JOUR : augmenter VERSION (même numéro que src/config.js) et compléter FICHIERS si besoin. */
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const CACHE = `my-studio-${VERSION}`;
 
 /* Fichiers gardés dès l'installation. Les gros fichiers (moteur de détourage .wasm, modèle)

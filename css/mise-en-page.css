@@ -84,3 +84,21 @@
 .feuille .panneau { border: 0; border-radius: 0; background: transparent; }
 .feuille .panneau-tete { padding-top: 0; }
 .feuille .panneau-tete h2 { font-size: 1.2rem; }
+
+/* ----- Panneaux flottants (PC) ----- */
+.plan { position: relative; }
+.calque-flottant { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.mode-mobile .calque-flottant { display: none; }
+.panneau.flottant { position: absolute; pointer-events: auto; resize: both; overflow: hidden; min-width: 240px; min-height: 160px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.1); }
+.panneau.flottant .panneau-tete { cursor: move; touch-action: none; user-select: none; }
+.panneau.flottant .panneau-corps { flex: 1; overflow: auto; }
+.panneau.flottant .bt-replier, .panneau.flottant .bt-cote { display: none; }
+.panneau.flottant .bt-flotter { color: var(--accent); }
+
+/* ----- Panneau dans une fenêtre séparée ----- */
+.fenetre-panneau { margin: 0; height: 100vh; display: flex; background: var(--bg); color: var(--fg); font-family: var(--police, Inter, system-ui, sans-serif); }
+.fenetre-panneau .panneau { flex: 1; border: 0; border-radius: 0; min-height: 0; }
+.fenetre-panneau .panneau-corps { flex: 1; overflow: auto; }
+.fenetre-panneau .bt-replier, .fenetre-panneau .bt-cote, .fenetre-panneau .bt-flotter, .fenetre-panneau .seul-mobile { display: none !important; }
+.fenetre-panneau .bt-fenetre { color: var(--accent); }

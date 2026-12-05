@@ -3,12 +3,15 @@
      On peut les replier, les changer de côté, et élargir les colonnes. La disposition est mémorisée.
    - Sur téléphone : les mêmes panneaux s'ouvrent dans une feuille qui glisse du bas,
      depuis la barre d'onglets. Le bouton « retour » d'Android ferme la feuille.
-   Étape 6 : panneaux flottants et sortie dans une fenêtre séparée (2e écran). */
+   - Sur PC encore : un panneau peut flotter au-dessus de l'atelier (déplaçable, redimensionnable),
+     ou partir dans une fenêtre séparée (pour un 2e écran). Tout est mémorisé, sauf les fenêtres
+     qui se rouvrent d'un clic (un navigateur n'ouvre pas de fenêtre tout seul). */
 import { h, $, differer } from '../noyau/utils.js';
 import { icone } from './icones.js';
 import { LARGEUR_PC } from '../config.js';
 import * as depot from '../noyau/depot.js';
 import { emettre } from '../noyau/bus.js';
+import { toast } from './toast.js';
 
 const panneaux = new Map();            // id → { def, section, corps }
 let disposition = { panneaux: {}, largeurs: { gauche: 300, droite: 340 } };
@@ -27,13 +30,16 @@ export function ajouterPanneau(def) {
     h('header', { class: 'panneau-tete' },
       h('span', { class: 'panneau-ico', html: icone(def.icone, 18) }),
       h('h2', {}, def.titre),
-      h('button', { class: 'btn-ico petit seul-pc', type: 'button', title: 'Changer de côté', 'aria-label': 'Changer de côté', html: icone('deplacer', 18), onclick: () => changerCote(def.id) }),
+      h('button', { class: 'btn-ico petit seul-pc bt-flotter', type: 'button', title: 'Détacher (panneau flottant)', 'aria-label': 'Détacher ou ancrer le panneau', html: icone('flotter', 18), onclick: () => basculerFlottant(def.id) }),
+      h('button', { class: 'btn-ico petit seul-pc bt-fenetre', type: 'button', title: 'Ouvrir dans une fenêtre (2e écran)', 'aria-label': 'Ouvrir dans une fenêtre séparée', html: icone('fenetre', 18), onclick: () => ouvrirFenetre(def.id) }),
+      h('button', { class: 'btn-ico petit seul-pc bt-cote', type: 'button', title: 'Changer de côté', 'aria-label': 'Changer de côté', html: icone('deplacer', 18), onclick: () => changerCote(def.id) }),
       h('button', { class: 'btn-ico petit seul-pc bt-replier', type: 'button', title: 'Replier', 'aria-label': 'Replier ou déplier', html: icone('replier', 18), onclick: () => replier(def.id) }),
       h('button', { class: 'btn-ico petit seul-mobile', type: 'button', title: 'Fermer', 'aria-label': 'Fermer', html: icone('fermer', 18), onclick: () => fermerFeuille() }),
     ),
     corps,
   );
   panneaux.set(def.id, { def, section, corps });
+  installerFlottant(def.id, section);
   def.monter(corps);
 }
 
@@ -64,7 +70,7 @@ export async function construire(racine, { barre, centre }) {
 
   racine.replaceChildren(
     barre,
-    h('div', { class: 'plan' }, colG, poigneeG, main, poigneeD, colD),
+    h('div', { class: 'plan' }, colG, poigneeG, main, poigneeD, colD, h('div', { class: 'calque-flottant' })),
     onglets, voile, feuille,
   );
 
@@ -81,13 +87,23 @@ export async function construire(racine, { barre, centre }) {
 
 function placerPanneaux() {
   const cols = { gauche: $('.colonne[data-zone="gauche"]'), droite: $('.colonne[data-zone="droite"]') };
+  const calque = $('.calque-flottant');
   for (const { def, section } of panneaux.values()) {
-    if (feuilleOuverte === def.id) continue;
+    if (feuilleOuverte === def.id || fenetres.has(def.id)) continue;
     const reglage = disposition.panneaux[def.id] || {};
-    const zone = reglage.zone === 'gauche' || reglage.zone === 'droite' ? reglage.zone : def.zone;
-    section.classList.toggle('replie', !!reglage.replie);
+    const flottant = modePC && reglage.zone === 'flottant';
+    const zone = reglage.zone === 'gauche' || reglage.zone === 'droite' ? reglage.zone : (reglage.cote || def.zone);
+    section.classList.toggle('replie', !!reglage.replie && !flottant);
+    section.classList.toggle('flottant', flottant);
     section.querySelector('.bt-replier')?.setAttribute('aria-expanded', String(!reglage.replie));
-    cols[zone].append(section);
+    if (flottant) {
+      const f = reglage.flottant || {};
+      Object.assign(section.style, { left: `${f.x ?? 80}px`, top: `${f.y ?? 80}px`, width: `${f.l ?? 340}px`, height: `${f.h ?? 460}px` });
+      calque.append(section);
+    } else {
+      section.style.cssText = '';
+      cols[zone].append(section);
+    }
   }
   for (const [zone, col] of Object.entries(cols)) {
     const visibles = col.querySelectorAll('.panneau:not(.replie)').length;
@@ -118,8 +134,125 @@ export function replier(id) { regler(id, { replie: !disposition.panneaux[id]?.re
 
 export function changerCote(id) {
   const p = panneaux.get(id);
-  const actuelle = disposition.panneaux[id]?.zone || p.def.zone;
+  const r = disposition.panneaux[id] || {};
+  const actuelle = r.zone === 'gauche' || r.zone === 'droite' ? r.zone : (r.cote || p.def.zone);
   regler(id, { zone: actuelle === 'gauche' ? 'droite' : 'gauche', replie: false });
+}
+
+/* ---------- PC : panneaux flottants ---------- */
+
+/* Détacher un panneau (il flotte au-dessus de l'atelier) ou le remettre dans sa colonne. */
+export function basculerFlottant(id) {
+  const p = panneaux.get(id);
+  const r = disposition.panneaux[id] || {};
+  if (r.zone === 'flottant') { regler(id, { zone: r.cote || p.def.zone }); return; }
+  const b = p.section.getBoundingClientRect();
+  const plan = $('.plan').getBoundingClientRect();
+  regler(id, {
+    zone: 'flottant', cote: r.zone === 'gauche' || r.zone === 'droite' ? r.zone : p.def.zone, replie: false,
+    flottant: r.flottant || { x: Math.round(b.left - plan.left + 40), y: Math.round(b.top - plan.top + 20), l: Math.round(b.width), h: Math.min(520, Math.round(plan.height - 60)) },
+  });
+}
+
+/* Déplacer (par l'en-tête) et redimensionner (coin bas-droit) un panneau flottant. */
+function installerFlottant(id, section) {
+  const tete = section.querySelector('.panneau-tete');
+  tete.addEventListener('pointerdown', (e) => {
+    if (!section.classList.contains('flottant') || e.target.closest('button')) return;
+    e.preventDefault();
+    tete.setPointerCapture(e.pointerId);
+    const plan = $('.plan').getBoundingClientRect();
+    const x0 = e.clientX - section.offsetLeft, y0 = e.clientY - section.offsetTop;
+    const bouger = (ev) => {
+      const x = Math.max(0, Math.min(plan.width - 120, ev.clientX - x0));
+      const y = Math.max(0, Math.min(plan.height - 48, ev.clientY - y0));
+      section.style.left = `${x}px`; section.style.top = `${y}px`;
+    };
+    const finir = () => {
+      tete.removeEventListener('pointermove', bouger);
+      memoriserFlottant(id, section);
+    };
+    tete.addEventListener('pointermove', bouger);
+    tete.addEventListener('pointerup', finir, { once: true });
+    tete.addEventListener('pointercancel', finir, { once: true });
+    // le dernier panneau touché passe devant
+    $('.calque-flottant').append(section);
+  });
+  // taille changée avec la poignée CSS (resize) : on la mémorise
+  new ResizeObserver(differer(() => { if (section.classList.contains('flottant')) memoriserFlottant(id, section); }, 400)).observe(section);
+}
+function memoriserFlottant(id, section) {
+  const f = { x: section.offsetLeft, y: section.offsetTop, l: section.offsetWidth, h: section.offsetHeight };
+  const ancien = disposition.panneaux[id]?.flottant || {};
+  if (f.x === ancien.x && f.y === ancien.y && f.l === ancien.l && f.h === ancien.h) return;
+  disposition.panneaux[id] = { ...(disposition.panneaux[id] || {}), flottant: f };
+  sauverDisposition();
+}
+
+/* ---------- PC : panneau dans une fenêtre séparée (2e écran) ---------- */
+const fenetres = new Map();   // id → fenêtre
+
+export function ouvrirFenetre(id) {
+  const p = panneaux.get(id);
+  if (!p) return;
+  if (fenetres.has(id)) { fenetres.get(id).close(); return; }   // dans la fenêtre, le bouton la referme
+  const f = disposition.panneaux[id]?.fenetre || { l: 420, h: 760 };
+  const w = window.open('', `my-studio-${id}`, `popup,width=${f.l},height=${f.h}${f.x != null ? `,left=${f.x},top=${f.y}` : ''}`);
+  if (!w) { toast('Fenêtre bloquée par le navigateur : autorise les fenêtres pour My Studio.'); return; }
+  const d = w.document;
+  d.open();
+  d.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title></title></head><body class="fenetre-panneau"></body></html>');
+  d.close();
+  d.title = `${p.def.titre} · My Studio`;
+  // Mêmes styles et même thème que la fenêtre principale
+  for (const lien of document.querySelectorAll('link[rel="stylesheet"]')) {
+    d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: lien.href }));
+  }
+  const majTheme = () => {
+    for (const a of ['data-theme', 'class']) {
+      const v = document.documentElement.getAttribute(a);
+      if (v == null) d.documentElement.removeAttribute(a); else d.documentElement.setAttribute(a, v);
+    }
+    d.documentElement.classList.remove('mode-mobile'); d.documentElement.classList.add('mode-pc');
+  };
+  majTheme();
+  const obs = new MutationObserver(majTheme);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+
+  fenetres.set(id, w);
+  p.section.classList.remove('replie', 'flottant');
+  p.section.style.cssText = '';
+  d.body.append(d.adoptNode(p.section));
+  placerPanneaux();
+  emettre('disposition:change', disposition);
+
+  // Raccourcis (annuler / rétablir) : renvoyés à la fenêtre principale
+  w.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (['z', 'y'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey }));
+    }
+  });
+  const memoriser = differer(() => {
+    disposition.panneaux[id] = { ...(disposition.panneaux[id] || {}), fenetre: { x: w.screenX, y: w.screenY, l: w.outerWidth, h: w.outerHeight } };
+    sauverDisposition();
+  }, 500);
+  w.addEventListener('resize', memoriser);
+  // Fenêtre fermée : le panneau revient à sa place
+  const rentrer = () => {
+    if (!fenetres.has(id)) return;
+    memoriser();
+    fenetres.delete(id);
+    obs.disconnect();
+    document.querySelector('.colonne')?.append(document.adoptNode(p.section));
+    placerPanneaux();
+    emettre('disposition:change', disposition);
+  };
+  w.addEventListener('pagehide', rentrer);
+  const veille = setInterval(() => { if (w.closed) { clearInterval(veille); rentrer(); } }, 800);
+  // Fermer l'appli ferme aussi ses fenêtres
+  addEventListener('pagehide', () => { try { w.close(); } catch { /* déjà fermée */ } });
 }
 
 function installerPoignees() {
