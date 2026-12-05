@@ -12,6 +12,7 @@ const P = {
   fiche: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
   replier: '<path d="m6 9 6 6 6-6"/>',
   deplacer: '<path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>',
+  pleinEcran: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   fermer: '<path d="M18 6 6 18M6 6l12 12"/>',
   corbeille: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   ok: '<path d="m5 12 5 5 9-10"/>',

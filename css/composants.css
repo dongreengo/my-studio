@@ -394,3 +394,25 @@ details.section-studio > summary { font-family: inherit; }
 .spot-poignee { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 18px 6px var(--c); cursor: move; }
 .spot-poignee[aria-selected="true"] { border-color: var(--accent); }
 .couleurs.petites .couleur { width: 26px; height: 26px; }
+
+/* ---------- Barre de la photo : sous la photo, en bas ou en haut ---------- */
+.apercu-outils.place-haut { bottom: auto; top: 12px; }
+.apercu-outils.place-dessous { position: static; transform: none; margin: 8px auto 0; width: fit-content; max-width: 100%; flex-wrap: wrap; justify-content: center; box-shadow: none; border: 1px solid var(--line); background: var(--surface); }
+.bt-plein-ecran { position: absolute; top: 12px; right: 12px; z-index: 2; background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(8px); }
+.apercu:has(.place-haut) .bt-plein-ecran { top: 70px; }
+.apercu .apercu-img:not(.original) { cursor: zoom-in; }
+
+/* ---------- Vue instantanée (plein écran) ---------- */
+.visionneuse { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; background: #000; display: none; }
+.visionneuse[open] { display: block; }
+.visionneuse::backdrop { background: #000; }
+.visionneuse[data-fond="gris"] { background: #6b6b70; }
+.visionneuse[data-fond="blanc"] { background: #fff; }
+.visionneuse[data-fond="damier"] { background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
+.visionneuse-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; touch-action: pan-y; }
+.visionneuse-barre { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 16px;
+  background: rgba(20,20,24,.78); color: #fff; backdrop-filter: blur(8px); transition: opacity .35s; z-index: 2; }
+.visionneuse-barre .btn-ico, .visionneuse-barre .btn { color: #fff; background: transparent; border-color: rgba(255,255,255,.25); }
+.visionneuse-info { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.visionneuse.calme .visionneuse-barre { opacity: 0; }
+.visionneuse.calme { cursor: none; }
