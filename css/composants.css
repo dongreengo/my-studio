@@ -341,3 +341,31 @@ details.section-studio > summary { font-family: inherit; }
 .loupes-outils[hidden] { display: none; }
 .loupes-puces:empty { display: none; }
 .editeur-aide { margin: 0; color: var(--muted); font-size: .85rem; }
+
+/* ---------- Éditeur de détourage façon Photoshop ---------- */
+.editeur-corps { display: flex; min-height: 0; }
+.editeur-corps .editeur-scene { flex: 1; min-width: 0; }
+.editeur-barre { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; }
+.editeur-barre button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; padding: 6px 2px; border: 0; border-radius: 10px; background: none; color: var(--fg); cursor: pointer; }
+.editeur-barre button small { font-size: .66rem; line-height: 1.1; color: var(--muted); }
+.editeur-barre button:hover { background: var(--surface-2); }
+.editeur-barre button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.editeur-barre button[aria-pressed="true"] small { color: #fff; }
+.editeur-ps .editeur-outils { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; max-height: 38dvh; overflow-y: auto; }
+@media (max-width: 700px) { .editeur-ps .editeur-outils { max-height: 34dvh; padding: 8px; } .editeur-ps .btn.petit { padding: 5px 8px; font-size: .8rem; } }
+.editeur-options, .editeur-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.editeur-options .editeur-reglette { flex: 0 1 200px; min-width: 150px; }
+.editeur-options [hidden] { display: none !important; }
+.titre-groupe { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.editeur-groupe .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+.editeur-groupe.inactif { opacity: .5; }
+.editeur-groupe .btn.petit span { display: inline-flex; margin-right: 4px; vertical-align: -3px; }
+.case { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; }
+.champ.mini { width: 64px; padding: 4px 6px; }
+.editeur-pinceau[data-mode="selection"] { border-color: #2563eb; }
+.editeur-pinceau[data-mode="garder"] { border-color: #16a34a; }
+.editeur-attente { position: absolute; inset: auto 0 16px 0; margin: auto; width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(20,20,24,.85); color: #fff; font-size: .9rem; }
+.editeur-attente[hidden] { display: none; }
+.rond-attente { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: tourne .8s linear infinite; }
+.mode-mobile .editeur-barre button { width: 52px; }
+.mode-mobile .editeur-barre button small { font-size: .6rem; }

@@ -46,6 +46,11 @@ const P = {
   ellipse: '<ellipse cx="12" cy="12" rx="9" ry="6"/>',
   rond: '<circle cx="12" cy="12" r="8"/>',
   recadrer: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  polygone: '<path d="M4 18 7 5l8 3 5-2-2 13z" stroke-dasharray="3 2"/>',
+  cible: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="4"/>',
+  main: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15.5a1.6 1.6 0 0 1 2.6-1.8L8 16"/>',
+  inverser: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 21 21 3" /><path d="M12 3h7a2 2 0 0 1 2 2v7z" fill="currentColor"/>',
+  selpinceau: '<path d="M18 3a2.8 2.8 0 0 1 3 3L10 17l-4 1 1-4z"/><path d="M3 21h3M9 21h3" />',
   euro: '<path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h9M4 14h9"/>',
 };
 
