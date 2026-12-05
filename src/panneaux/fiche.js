@@ -56,7 +56,7 @@ export const panneauFiche = {
   titre: 'Fiche de l’objet',
   titreCourt: 'Fiche',
   icone: 'fiche',
-  zone: 'droite',
+  zone: 'gauche',
   monter(corps) {
     let idAffiche = undefined;
     const champs = {}; // nom → élément de saisie

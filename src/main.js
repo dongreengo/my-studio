@@ -11,6 +11,7 @@ import { icone } from './ui/icones.js';
 import { toast } from './ui/toast.js';
 import { panneauObjets } from './panneaux/objets.js';
 import { panneauFiche } from './panneaux/fiche.js';
+import { panneauStudio } from './panneaux/studio.js';
 import { creerAtelier } from './panneaux/atelier.js';
 import { ouvrirReglages } from './panneaux/reglages.js';
 
@@ -92,6 +93,7 @@ async function demarrer() {
     return;
   }
   miseEnPage.ajouterPanneau(panneauObjets);
+  miseEnPage.ajouterPanneau(panneauStudio);
   miseEnPage.ajouterPanneau(panneauFiche);
   await miseEnPage.construire(racine, { barre: creerBarre(), centre: creerAtelier() });
   raccourcis();

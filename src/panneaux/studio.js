@@ -1,0 +1,138 @@
+/* Panneau « Studio photo » : détourage, fond, ombre, format, retouches de la photo sélectionnée.
+   Tout est non destructif et annulable ; « Appliquer à toutes » fait le traitement par lot. */
+import { h } from '../noyau/utils.js';
+import { ecouter } from '../noyau/bus.js';
+import * as depot from '../noyau/depot.js';
+import * as etat from '../noyau/etat.js';
+import * as photos from '../photos/photos.js';
+import { REGLAGES_DEFAUT, CADRES, COULEURS_FOND, reglagesDe, reglagesAuto } from '../photos/rendu.js';
+import * as detourage from '../detourage/actions.js';
+import { modeleDejaTelecharge } from '../detourage/moteur.js';
+import { icone } from '../ui/icones.js';
+import { toast } from '../ui/toast.js';
+
+export const panneauStudio = {
+  id: 'studio',
+  titre: 'Studio photo',
+  titreCourt: 'Studio',
+  icone: 'baguette',
+  zone: 'droite',
+  monter(corps) {
+    const ids = () => ({ o: etat.objetCourantId(), p: etat.photoCouranteId() });
+    const regler = (champs, libelle, fusion) => { const { o, p } = ids(); if (o && p) photos.modifierReglages(o, p, champs, libelle, fusion); };
+
+    /* ----- Détourage ----- */
+    const etatDetourage = h('div', { class: 'etat-calcul', hidden: true },
+      h('span', { class: 'texte' }), h('progress', { max: 1, value: 0 }));
+    const btDetourer = h('button', { class: 'btn principal large', type: 'button', onclick: async () => {
+      const { o, p } = ids(); if (!o || !p) return;
+      if (!(await modeleDejaTelecharge())) toast('Premier détourage : téléchargement du modèle (46 Mo, une seule fois).');
+      try { await detourage.detourerPhoto(o, p); } catch (e) { console.error(e); toast(`Détourage impossible : ${e.message}`); }
+    } }, h('span', { html: icone('baguette', 18) }), 'Enlever le fond');
+    const btRemettre = h('button', { class: 'btn large', type: 'button', onclick: () => { const { o, p } = ids(); detourage.remettreFond(o, p); } },
+      'Remettre le fond d’origine');
+    const btToutes = h('button', { class: 'btn large', type: 'button', onclick: async () => {
+      const { o } = ids(); if (!o) return;
+      btToutes.disabled = true;
+      try {
+        const n = await detourage.detourerToutes(o, (i, total) => { btToutes.textContent = `Détourage ${i + 1} / ${total}…`; });
+        toast(`${n} photo${n > 1 ? 's' : ''} détourée${n > 1 ? 's' : ''}`);
+      } catch (e) { console.error(e); toast(`Détourage impossible : ${e.message}`); }
+      finally { btToutes.disabled = false; btToutes.textContent = 'Enlever le fond de toutes les photos'; }
+    } }, 'Enlever le fond de toutes les photos');
+
+    /* ----- Fond et ombre (photo détourée) ----- */
+    const pastilles = h('div', { class: 'couleurs', role: 'radiogroup', 'aria-label': 'Couleur du fond' },
+      ...COULEURS_FOND.map((c) => h('button', { type: 'button', role: 'radio', class: 'couleur', style: `--c:${c}`, 'data-couleur': c, 'aria-label': c === '#ffffff' ? 'Blanc pur' : `Couleur ${c}`,
+        onclick: () => regler({ fond: c }, 'Couleur du fond') })),
+      h('label', { class: 'couleur perso', title: 'Autre couleur' },
+        h('input', { type: 'color', 'aria-label': 'Autre couleur', oninput: (e) => regler({ fond: e.target.value }, 'Couleur du fond', 'fond') })));
+
+    function curseur(cle, libelle, min, max, pas = 1, format = (v) => v) {
+      const valeur = h('output', {});
+      const entree = h('input', { type: 'range', min, max, step: pas, 'aria-label': libelle,
+        oninput: (e) => { const v = Number(e.target.value); valeur.textContent = format(v); regler({ [cle]: v }, libelle, cle); },
+        ondblclick: () => regler({ [cle]: REGLAGES_DEFAUT[cle] }, libelle) });
+      const bloc = h('label', { class: 'curseur' }, h('span', { class: 'etiquette' }, libelle, valeur), entree);
+      bloc.maj = (r) => { if (document.activeElement !== entree) entree.value = r[cle]; valeur.textContent = format(r[cle]); };
+      return bloc;
+    }
+    const pct = (v) => `${Math.round(v * 100)} %`;
+    const signe = (v) => (v > 0 ? `+${v}` : `${v}`);
+    const cOmbre = curseur('ombre', 'Ombre', 0, 1, 0.05, pct);
+    const cMarge = curseur('marge', 'Marge autour', 0, 0.3, 0.01, pct);
+    const cZoom = curseur('zoom', 'Zoom', 1, 3, 0.05, (v) => `×${v.toFixed(2).replace('.', ',')}`);
+    const cX = curseur('decalX', 'Décalage horizontal', -1, 1, 0.05, (v) => signe(Math.round(v * 100)));
+    const cY = curseur('decalY', 'Décalage vertical', -1, 1, 0.05, (v) => signe(Math.round(v * 100)));
+    const retouches = [
+      curseur('lum', 'Luminosité', -100, 100, 1, signe),
+      curseur('contraste', 'Contraste', -100, 100, 1, signe),
+      curseur('saturation', 'Saturation', -100, 100, 1, signe),
+      curseur('temperature', 'Température', -100, 100, 1, signe),
+      curseur('nettete', 'Netteté', 0, 100, 1, (v) => v),
+    ];
+
+    const cadres = h('div', { class: 'segments compacts', role: 'radiogroup', 'aria-label': 'Format' },
+      ...Object.entries(CADRES).map(([k, c]) => h('button', { type: 'button', role: 'radio', 'data-cadre': k, title: c.libelle,
+        onclick: () => regler({ cadre: k }, `Format ${c.libelle}`) }, k === 'original' ? 'Original' : k)));
+
+    const secFond = h('section', { class: 'section-studio' }, h('h3', {}, 'Fond et ombre'), pastilles, cOmbre, cMarge);
+    const secRecadrage = h('div', { class: 'groupe' }, cZoom, cX, cY);
+    const vide = h('p', { class: 'vide-msg' }, 'Ajoute une photo pour la retoucher.');
+    const contenu = h('div', { class: 'studio' },
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Détourage'), etatDetourage, btDetourer, btRemettre, btToutes),
+      secFond,
+      h('section', { class: 'section-studio' }, h('h3', {}, 'Format'), cadres, secRecadrage),
+      h('section', { class: 'section-studio' },
+        h('div', { class: 'titre-section' }, h('h3', {}, 'Retouches'),
+          h('button', { class: 'btn petit', type: 'button', onclick: async () => {
+            const { o, p } = ids(); if (!o || !p) return;
+            const r = await reglagesAuto(p, reglagesDe(depot.obtenirObjet(o), p));
+            photos.modifierReglages(o, p, r, 'Retouches automatiques');
+          } }, h('span', { html: icone('baguette', 16) }), 'Auto')),
+        ...retouches,
+        h('button', { class: 'btn petit', type: 'button', onclick: () => regler(
+          Object.fromEntries(['lum', 'contraste', 'saturation', 'temperature', 'nettete'].map((k) => [k, 0])), 'Annuler les retouches') }, 'Remettre à zéro')),
+      h('button', { class: 'btn large', type: 'button', onclick: async () => {
+        const { o, p } = ids(); if (!o || !p) return;
+        const obj = depot.obtenirObjet(o);
+        const avecMasque = new Set();
+        for (const id of obj.photos) if ((await depot.lirePhoto(id))?.masque) avecMasque.add(id);
+        await photos.appliquerATous(o, p, avecMasque);
+        const sans = obj.photos.length - avecMasque.size;
+        toast(reglagesDe(obj, p).detoure && sans > 0
+          ? `Réglages appliqués. ${sans} photo${sans > 1 ? 's' : ''} pas encore détourée${sans > 1 ? 's' : ''} : utilise « Enlever le fond de toutes les photos ».`
+          : 'Réglages appliqués à toutes les photos');
+      } }, 'Appliquer ces réglages à toutes les photos'),
+    );
+    corps.append(vide, contenu);
+
+    function remplir() {
+      const { o: oid, p } = ids();
+      const o = oid ? depot.obtenirObjet(oid) : null;
+      contenu.hidden = !p; vide.hidden = !!p;
+      if (!p) return;
+      const r = reglagesDe(o, p);
+      const calcul = detourage.estEnCours(p);
+      btDetourer.hidden = r.detoure; btDetourer.disabled = calcul;
+      btRemettre.hidden = !r.detoure;
+      btToutes.hidden = o.photos.length < 2;
+      secFond.hidden = !r.detoure;
+      secRecadrage.hidden = r.detoure;
+      pastilles.querySelectorAll('[data-couleur]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.couleur === r.fond)));
+      cadres.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cadre === r.cadre)));
+      for (const c of [cOmbre, cMarge, cZoom, cX, cY, ...retouches]) c.maj(r);
+    }
+
+    ecouter('detourage:etat', (e) => {
+      if (e.photoId !== etat.photoCouranteId()) return;
+      etatDetourage.hidden = !e.enCours;
+      if (e.enCours) { etatDetourage.querySelector('.texte').textContent = e.texte; etatDetourage.querySelector('progress').value = e.avance || 0; }
+      btDetourer.disabled = !!e.enCours;
+    });
+    ecouter('selection:change', remplir);
+    ecouter('photo:change', () => { etatDetourage.hidden = !detourage.estEnCours(etat.photoCouranteId()); remplir(); });
+    ecouter('objets:change', ({ id, tout } = {}) => { if (tout || id === etat.objetCourantId()) remplir(); });
+    remplir();
+  },
+};

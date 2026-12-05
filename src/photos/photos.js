@@ -145,3 +145,39 @@ export function idCouverture(objet) {
   if (!objet?.photos.length) return null;
   return objet.photos.includes(objet.couverture) ? objet.couverture : objet.photos[0];
 }
+
+/* ---------- Réglages de rendu (détourage, fond, retouches…) ---------- */
+
+/* Modifie la recette d'une photo, de façon annulable. fusion : regroupe les mouvements d'un même curseur. */
+export async function modifierReglages(objetId, photoId, champs, libelle = 'Réglage photo', fusion) {
+  const o = depot.obtenirObjet(objetId);
+  if (!o) return;
+  const avant = o.reglagesPhotos || {};
+  const apres = { ...avant, [photoId]: { ...(avant[photoId] || {}), ...champs } };
+  await historique.executer({
+    libelle, fusion: fusion ? `${objetId}:${photoId}:${fusion}` : undefined,
+    faire: () => depot.majObjet(objetId, { reglagesPhotos: apres }),
+    defaire: () => depot.majObjet(objetId, { reglagesPhotos: avant }),
+  });
+}
+
+/* Traitement par lot : copie les réglages d'une photo sur toutes les autres photos de l'objet.
+   Le détourage n'est copié que sur les photos qui ont déjà leur masque (les autres : detourerToutes). */
+export async function appliquerATous(objetId, photoId, avecMasque = new Set()) {
+  const o = depot.obtenirObjet(objetId);
+  if (!o) return;
+  const modele = { ...(o.reglagesPhotos?.[photoId] || {}) };
+  const avant = o.reglagesPhotos || {};
+  const apres = { ...avant };
+  for (const id of o.photos) {
+    if (id === photoId) continue;
+    const r = { ...modele };
+    if (r.detoure && !avecMasque.has(id)) r.detoure = false;
+    apres[id] = r;
+  }
+  await historique.executer({
+    libelle: 'Appliquer à toutes les photos',
+    faire: () => depot.majObjet(objetId, { reglagesPhotos: apres }),
+    defaire: () => depot.majObjet(objetId, { reglagesPhotos: avant }),
+  });
+}

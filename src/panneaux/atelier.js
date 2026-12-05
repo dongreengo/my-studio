@@ -1,12 +1,14 @@
 /* Atelier : la zone centrale, toujours visible. Elle affiche l'objet ouvert, son parcours et ses photos.
    Photos : import (galerie, appareil photo, glisser-déposer, Ctrl+V), grand aperçu, bande de vignettes
    réorganisable (glisser sur PC, flèches partout), choix de la couverture, suppression annulable. */
-import { h } from '../noyau/utils.js';
+import { h, differer } from '../noyau/utils.js';
 import { ecouter } from '../noyau/bus.js';
 import * as depot from '../noyau/depot.js';
 import * as etat from '../noyau/etat.js';
 import * as historique from '../noyau/historique.js';
 import * as photos from '../photos/photos.js';
+import { reglagesDe, urlRendu, estModifiee } from '../photos/rendu.js';
+import { estEnCours } from '../detourage/actions.js';
 import { icone } from '../ui/icones.js';
 import { toast } from '../ui/toast.js';
 import { nouvelObjet } from './objets.js';
@@ -14,8 +16,8 @@ import { nouvelObjet } from './objets.js';
 /* Les étapes du parcours d'un objet. « pret » passe à true quand l'étape est codée. */
 export const PARCOURS = [
   { id: 'photos', libelle: 'Photos', pret: true },
-  { id: 'detourage', libelle: 'Détourage', pret: false },
-  { id: 'retouches', libelle: 'Retouches', pret: false },
+  { id: 'detourage', libelle: 'Détourage', pret: true },
+  { id: 'retouches', libelle: 'Retouches', pret: true },
   { id: 'valeur', libelle: 'Mise en valeur', pret: false },
   { id: 'rotation', libelle: 'Rotation 360°', pret: false },
   { id: 'annonce', libelle: 'Annonce', pret: false },
@@ -23,14 +25,20 @@ export const PARCOURS = [
   { id: 'suivi', libelle: 'Suivi', pret: true },
 ];
 
-/* Met une image dans <img> dès que son adresse est prête. */
-function chargerImage(img, id, sorte) {
-  photos.urlPhoto(id, sorte).then((url) => { if (url && img.dataset.photo === id) img.src = url; });
+/* Met une image dans <img> dès que son adresse est prête.
+   Si la photo a des réglages (détourage, retouches…), on affiche le rendu, sinon l'original. */
+function chargerImage(img, id, sorte, reglages) {
+  const cle = `${id}|${JSON.stringify(reglages || '')}`;
+  img.dataset.cle = cle;
+  const url = reglages && (reglages.detoure || estModifiee(reglages))
+    ? urlRendu(id, reglages, sorte === 'image' ? 1400 : 240)
+    : photos.urlPhoto(id, sorte);
+  url.then((u) => { if (u && img.dataset.cle === cle) { img.src = u; img.classList.remove('calcul'); } })
+    .catch((e) => console.warn('[atelier] rendu impossible', e));
 }
 
 export function creerAtelier() {
   const zone = h('div', { class: 'atelier' });
-  let photoSel = null;          // photo affichée en grand
   let empreinteGalerie = '';    // pour ne redessiner la galerie que si les photos ont changé
   let importEnCours = false;
 
@@ -56,7 +64,7 @@ export function creerAtelier() {
       });
       if (r.ajoutees) {
         const o = depot.obtenirObjet(id);
-        photoSel = o.photos.at(-r.ajoutees); // on montre la première des nouvelles
+        etat.choisirPhoto(o.photos.at(-r.ajoutees)); // on montre la première des nouvelles
         dessinerGalerie(true);
         toast(r.ajoutees > 1 ? `${r.ajoutees} photos ajoutées` : 'Photo ajoutée', { libelle: 'Annuler', fn: () => historique.annuler() });
       }
@@ -114,8 +122,8 @@ export function creerAtelier() {
   function dessinerGalerie(forcer = false) {
     const o = depot.obtenirObjet(etat.objetCourantId());
     if (!o) return;
-    if (!o.photos.includes(photoSel)) photoSel = o.photos[0] ?? null;
-    const empreinte = `${o.id}|${o.photos.join()}|${o.couverture}|${photoSel}`;
+    const photoSel = etat.photoCouranteId();
+    const empreinte = `${o.id}|${o.photos.join()}|${o.couverture}|${photoSel}|${JSON.stringify(o.reglagesPhotos)}|${estEnCours(photoSel)}`;
     if (!forcer && empreinte === empreinteGalerie) return;
     empreinteGalerie = empreinte;
 
@@ -131,8 +139,19 @@ export function creerAtelier() {
 
     const couverture = photos.idCouverture(o);
     const index = o.photos.indexOf(photoSel);
-    const grande = h('img', { class: 'apercu-img', alt: `Photo ${index + 1} sur ${o.photos.length}`, 'data-photo': photoSel, draggable: 'false' });
-    chargerImage(grande, photoSel, 'image');
+    const reglages = reglagesDe(o, photoSel);
+    const ancienne = scene.querySelector('.apercu-img');
+    // On garde l'image affichée pendant le calcul du nouveau rendu (pas de clignotement).
+    const grande = h('img', { class: 'apercu-img calcul', alt: `Photo ${index + 1} sur ${o.photos.length}`, 'data-photo': photoSel, draggable: 'false',
+      src: ancienne?.dataset.photo === photoSel ? ancienne.src : null });
+    chargerImage(grande, photoSel, 'image', reglages);
+    const original = h('img', { class: 'apercu-img original', alt: 'Photo d’origine', 'data-photo': photoSel, draggable: 'false', hidden: true });
+    const modifiee = reglages.detoure || estModifiee(reglages);
+    const btAvant = modifiee && h('button', { class: 'btn sur-photo avant-apres', type: 'button', title: 'Maintiens appuyé pour voir l’original',
+      onpointerdown: () => { chargerImage(original, photoSel, 'image'); original.hidden = false; },
+      onpointerup: () => { original.hidden = true; }, onpointerleave: () => { original.hidden = true; }, onpointercancel: () => { original.hidden = true; },
+    }, h('span', { html: icone('oeil', 18) }), 'Original');
+    const calcul = estEnCours(photoSel) && h('div', { class: 'calcul-detourage', role: 'status' }, h('span', { class: 'rond' }), h('span', { class: 'texte' }, 'Détourage…'));
 
     const outils = h('div', { class: 'apercu-outils' },
       h('button', { class: 'btn-ico sur-photo', type: 'button', 'aria-label': 'Déplacer vers la gauche', title: 'Déplacer vers la gauche', disabled: index === 0,
@@ -152,10 +171,10 @@ export function creerAtelier() {
     const bande = h('ol', { class: 'bande', 'aria-label': 'Photos de l’objet' },
       ...o.photos.map((id, i) => {
         const img = h('img', { alt: '', 'data-photo': id, draggable: 'false' });
-        chargerImage(img, id, 'vignette');
+        chargerImage(img, id, 'vignette', reglagesDe(o, id));
         const li = h('li', { draggable: 'true', 'data-id': id },
           h('button', { type: 'button', class: 'vignette-photo', 'aria-current': id === photoSel ? 'true' : null,
-            'aria-label': `Photo ${i + 1}${id === couverture ? ' (couverture)' : ''}`, onclick: () => { photoSel = id; dessinerGalerie(); } },
+            'aria-label': `Photo ${i + 1}${id === couverture ? ' (couverture)' : ''}`, onclick: () => etat.choisirPhoto(id) },
           img,
           id === couverture && h('span', { class: 'badge-couv', html: icone('etoilePleine', 14), title: 'Couverture' }),
           h('span', { class: 'num-photo' }, i + 1)));
@@ -170,7 +189,7 @@ export function creerAtelier() {
     );
 
     scene.replaceChildren(
-      h('figure', { class: 'apercu' }, grande, outils),
+      h('figure', { class: `apercu${reglages.detoure ? ' detouree' : ''}` }, grande, original, btAvant, calcul, outils),
       h('div', { class: 'bande-tete' },
         h('span', { class: 'muet petit' }, `${o.photos.length} photo${o.photos.length > 1 ? 's' : ''}`),
         h('span', { class: 'muet petit seul-pc' }, 'Glisse les vignettes pour changer l’ordre')),
@@ -228,15 +247,22 @@ export function creerAtelier() {
       h('div', { class: 'voile-depot', 'aria-hidden': 'true' }, h('span', { html: icone('envoyer', 32) }), 'Lâche tes photos ici'));
   }
 
-  ecouter('selection:change', () => { photoSel = null; dessiner(); });
+  ecouter('selection:change', dessiner);
+  ecouter('photo:change', () => dessinerGalerie());
+  ecouter('detourage:etat', (e) => {
+    if (e.photoId !== etat.photoCouranteId()) return;
+    const t = scene.querySelector('.calcul-detourage .texte');
+    if (t && e.enCours) t.textContent = e.texte; else dessinerGalerie();
+  });
   ecouter('objets:change', ({ id, tout } = {}) => {
     if (tout) return dessiner();
     if (id !== etat.objetCourantId()) return;
     const o = depot.obtenirObjet(id);
     if (!o) return dessiner();
     dessinerTete(o);
-    dessinerGalerie();
+    galerieDifferee(); // les curseurs envoient beaucoup de changements : on regroupe
   });
+  const galerieDifferee = differer(() => dessinerGalerie(), 90);
   dessiner();
   return zone;
 }

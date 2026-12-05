@@ -33,7 +33,8 @@ export function nouvelObjet(champs = {}) {
     dates: { enLigne: null, vendu: null },
     photos: [],                  // identifiants des photos, dans l'ordre choisi
     couverture: null,            // identifiant de la photo de couverture
-    annonce: {},                 // textes générés, par plateforme
+    reglagesPhotos: {},          // recette de chaque photo (détourage, fond, retouches…), voir photos/rendu.js
+    annonce: {},                 // fiche d'annonce + textes générés par plateforme
     ...champs,
   });
 }
@@ -41,7 +42,7 @@ export function nouvelObjet(champs = {}) {
 /* Complète un objet venant d'une ancienne version ou d'un import (champs manquants). */
 function normaliser(o) {
   const base = {
-    titre: '', statut: 'brouillon', typeObjet: '', notes: '', plateformes: [], photos: [], couverture: null, annonce: {},
+    titre: '', statut: 'brouillon', typeObjet: '', notes: '', plateformes: [], photos: [], couverture: null, annonce: {}, reglagesPhotos: {},
   };
   const r = { ...base, ...o };
   r.prix = { achat: null, affiche: null, vendu: null, ...(o.prix || {}) };
@@ -132,6 +133,15 @@ export async function ajouterPhotos(enregistrements) {
   await ecrireSur(() => stockage.transaction('photos', 'readwrite', (m) => { for (const p of enregistrements) m.put(p); }));
 }
 export const lirePhoto = (id) => stockage.lire('photos', id);
+
+/* Ajoute ou remplace des champs d'une photo (ex. le masque de détourage). */
+export async function majPhoto(id, champs) {
+  const p = await stockage.lire('photos', id);
+  if (!p) return null;
+  const nouvelle = { ...p, ...champs };
+  await ecrireSur(() => stockage.ecrire('photos', nouvelle));
+  return nouvelle;
+}
 
 /* Efface les photos qui ne sont plus rattachées à aucun objet.
    On ne le fait qu'au démarrage : pendant la session, elles servent encore à « Annuler ». */
