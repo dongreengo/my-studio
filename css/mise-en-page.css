@@ -102,3 +102,5 @@
 .fenetre-panneau .panneau-corps { flex: 1; overflow: auto; }
 .fenetre-panneau .bt-replier, .fenetre-panneau .bt-cote, .fenetre-panneau .bt-flotter, .fenetre-panneau .seul-mobile { display: none !important; }
 .fenetre-panneau .bt-fenetre { color: var(--accent); }
+.colonne.tout-replie .panneau-tete .panneau-etapes { display: inline-block; padding: 1px 5px; font-size: .66rem; }
+.colonne.tout-replie .panneau-tete { gap: 4px; }

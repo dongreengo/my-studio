@@ -36,6 +36,7 @@ async function copierAvecMessage(texte, quoi) {
 export const panneauAnnonce = {
   id: 'annonce',
   titre: 'Annonce',
+  etapes: [6, 7],
   titreCourt: 'Annonce',
   icone: 'annonce',
   zone: 'droite',

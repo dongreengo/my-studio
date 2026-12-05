@@ -42,6 +42,7 @@ export function vignetteObjet(o, titre) {
 export const panneauObjets = {
   id: 'objets',
   titre: 'Objets',
+  etapes: [1],
   icone: 'objets',
   zone: 'gauche',
   monter(corps) {

@@ -23,6 +23,7 @@ import { toast } from '../ui/toast.js';
 export const panneauStudio = {
   id: 'studio',
   titre: 'Studio photo',
+  etapes: [2, 3, 4, 5],
   titreCourt: 'Studio',
   icone: 'baguette',
   zone: 'droite',

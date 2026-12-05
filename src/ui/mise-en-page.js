@@ -23,6 +23,12 @@ const sauverDisposition = differer(() => depot.ecrirePref('disposition', disposi
 
 export function estPC() { return modePC; }
 
+/* Numéros d'étapes du parcours : « 2-5 » si elles se suivent, sinon « 6·7 ». */
+function libelleEtapes(e) {
+  const suite = e.every((n, i) => !i || n === e[i - 1] + 1);
+  return suite && e.length > 2 ? `${e[0]}-${e.at(-1)}` : e.join('·');
+}
+
 /* Enregistre un panneau. def = { id, titre, icone, zone: 'gauche'|'droite', monter(corps) } */
 export function ajouterPanneau(def) {
   const corps = h('div', { class: 'panneau-corps' });
@@ -30,6 +36,7 @@ export function ajouterPanneau(def) {
     h('header', { class: 'panneau-tete' },
       h('span', { class: 'panneau-ico', html: icone(def.icone, 18) }),
       h('h2', {}, def.titre),
+      def.etapes ? h('span', { class: 'panneau-etapes', title: `Étapes ${def.etapes.join(', ')} du parcours` }, libelleEtapes(def.etapes)) : null,
       h('button', { class: 'btn-ico petit seul-pc bt-flotter', type: 'button', title: 'Détacher (panneau flottant)', 'aria-label': 'Détacher ou ancrer le panneau', html: icone('flotter', 18), onclick: () => basculerFlottant(def.id) }),
       h('button', { class: 'btn-ico petit seul-pc bt-fenetre', type: 'button', title: 'Ouvrir dans une fenêtre (2e écran)', 'aria-label': 'Ouvrir dans une fenêtre séparée', html: icone('fenetre', 18), onclick: () => ouvrirFenetre(def.id) }),
       h('button', { class: 'btn-ico petit seul-pc bt-cote', type: 'button', title: 'Changer de côté', 'aria-label': 'Changer de côté', html: icone('deplacer', 18), onclick: () => changerCote(def.id) }),

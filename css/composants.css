@@ -369,3 +369,8 @@ details.section-studio > summary { font-family: inherit; }
 .rond-attente { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: tourne .8s linear infinite; }
 .mode-mobile .editeur-barre button { width: 52px; }
 .mode-mobile .editeur-barre button small { font-size: .6rem; }
+
+/* Parcours sur plusieurs lignes quand la place manque (PC) */
+@media (min-width: 701px) { .parcours { flex-wrap: wrap; overflow: visible; } }
+/* Numéros d'étapes dans l'en-tête des panneaux (visibles aussi panneau replié) */
+.panneau-etapes { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .72rem; font-weight: 700; line-height: 1.4; }

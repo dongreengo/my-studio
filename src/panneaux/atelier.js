@@ -21,8 +21,8 @@ import { ouvrirPriseDeVue, cameraDisponible } from '../photos/prisedevue.js';
 /* Les étapes du parcours d'un objet. « pret » passe à true quand l'étape est codée. */
 export const PARCOURS = [
   { id: 'photos', libelle: 'Photos', pret: true },
-  { id: 'detourage', libelle: 'Détourage', pret: true },
-  { id: 'retouches', libelle: 'Retouches', pret: true },
+  { id: 'detourage', libelle: 'Détourage', pret: true, panneau: 'studio' },
+  { id: 'retouches', libelle: 'Retouches', pret: true, panneau: 'studio' },
   { id: 'valeur', libelle: 'Mise en valeur', pret: true, panneau: 'studio' },
   { id: 'rotation', libelle: 'Rotation 360°', pret: true, rotation: true },
   { id: 'annonce', libelle: 'Annonce', pret: true, panneau: 'annonce' },
