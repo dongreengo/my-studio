@@ -4,3 +4,4 @@ app/build/
 local.properties
 signature.properties
 *.keystore
+derniere-construction.log
